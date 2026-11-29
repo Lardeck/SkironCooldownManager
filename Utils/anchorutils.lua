@@ -133,7 +133,7 @@ function Utils.GetAnchorFrame(anchorFrames)
 			local anchorFrame = currentFrame ~= "" and GetSingleAnchorFrame(currentFrame)
 
 			if anchorFrame then
-				if currentFrame:sub(1, 7) == "ANCHOR:" or anchorFrame:IsVisible() then
+				if anchorFrame == UIParent or currentFrame:sub(1, 7) == "ANCHOR:" or anchorFrame:IsVisible() then
 					return anchorFrame, currentFrame
 				end
 
