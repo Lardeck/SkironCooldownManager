@@ -197,8 +197,12 @@ local function ProcessSingleBuffBarChild(child, validChildren, categoryIndex, op
 
 	AddChildToGroup(validChildren, group, child)
 
-	refreshOptions = refreshOptions or child.SCMConfig ~= groupConfig or child.SCMCooldownID ~= cooldownID
-	child.SCMChanged = child.SCMChanged or (not child.SCMConfig or child.SCMConfig ~= groupConfig) or (not child.SCMCooldownID or child.SCMCooldownID ~= cooldownID)
+	local configChanged = child.SCMConfig ~= groupConfig or child.SCMCooldownID ~= cooldownID
+	if configChanged then
+		child.SCMBuffBarSkinApplied = nil
+	end
+	refreshOptions = refreshOptions or configChanged
+	child.SCMChanged = child.SCMChanged or configChanged
 	child.SCMConfig = groupConfig
 	child.SCMOrder = groupConfig.order
 	child.SCMCooldownID = cooldownID
@@ -224,7 +228,12 @@ function Icons.ProcessChildren(viewer, validChildren, viewerData, refreshOptions
 	viewer.SCMUpdateScope = viewerData.updateScope
 
 	if viewerData.isBuffBar then
+		local refreshSkin = viewer.SCMRefreshBuffBarSkins or refreshOptions or SCM.isOptionsOpen
+		viewer.SCMRefreshBuffBarSkins = nil
 		for _, child in ipairs(children) do
+			if refreshSkin then
+				child.SCMBuffBarSkinApplied = nil
+			end
 			ProcessSingleBuffBarChild(child, validChildren, categoryIndex, options, refreshOptions, refreshGlowOptions)
 		end
 		return

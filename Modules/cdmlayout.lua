@@ -30,8 +30,13 @@ local function GetNextLayoutDuplicateChild(child, masterCooldownID, masterChild)
 end
 
 local function ApplyChildLayout(child, row, anchorConfig, childAnchor, startPoint, offsetX, useProxyAnchor)
-	child.SCMRowConfig = row.rowConfig
-	child.SCMAnchorFrameStrata = anchorConfig.frameStrata
+	local rowConfig = row.rowConfig
+	local anchorFrameStrata = anchorConfig.frameStrata
+	if child.SCMBuffBarSkinApplied and (child.SCMRowConfig ~= rowConfig or child.SCMAnchorFrameStrata ~= anchorFrameStrata or (child.SCMShouldBeVisible and child.SCMHeight ~= row.rowIconHeight)) then
+		child.SCMBuffBarSkinApplied = nil
+	end
+	child.SCMRowConfig = rowConfig
+	child.SCMAnchorFrameStrata = anchorFrameStrata
 
 	if child.SCMLayoutLimited then
 		child.SCMLayoutLimited = nil
@@ -49,7 +54,7 @@ local function ApplyChildLayout(child, row, anchorConfig, childAnchor, startPoin
 		child:SetFrameLevel(childAnchor:GetFrameLevel() - 1)
 		SCM:SkinChild(child, child.SCMConfig)
 	else
-		SCM:SkinBuffBar(child, child.SCMConfig)
+		SCM:SkinBuffBar(child)
 	end
 	child.SCMChanged = false
 end

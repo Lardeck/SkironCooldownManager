@@ -61,6 +61,7 @@ end
 local function OnBuffBarViewerLayout(viewer)
 	local forceLayout = SCM.Icons.IsViewerLayoutDirty(viewer)
 	SCM:InvalidateViewerChildrenCache(viewer)
+	viewer.SCMRefreshBuffBarSkins = true
 	SCM:ApplyBuffBarCDManagerConfig(forceLayout)
 end
 

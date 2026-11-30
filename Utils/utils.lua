@@ -22,6 +22,7 @@ local CHILD_SCM_RESET_FIELDS = {
 	"SCMGroup",
 	"SCMGlobal",
 	"SCMBuffBar",
+	"SCMBuffBarSkinApplied",
 	"SCMBuffOptions",
 	"SCMIconOptions",
 	"SCMChanged",

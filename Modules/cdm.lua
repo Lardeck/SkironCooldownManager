@@ -394,7 +394,7 @@ local function OrderCDManagerSpells(updateScope, scopedAnchorGroupsOverride, ref
 	end
 
 	if isFullAllUpdate or isFullBuffBarUpdate then
-		SCM:SkinBuffBars()
+		SCM:SkinUnstyledBuffBars()
 	end
 
 	UpdateAnchorChain(changedGroups, config)

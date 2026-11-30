@@ -1,5 +1,6 @@
 local SCM = select(2, ...)
 local LSM = LibStub("LibSharedMedia-3.0")
+local Icons = SCM.Icons
 
 local function ApplyChargeAndApplicationStyle(child, options, fontPath)
 	local rowConfig = child.SCMRowConfig or {}
@@ -498,9 +499,13 @@ function SCM:SkinChild(child, childConfig)
 	end
 end
 
-function SCM:SkinBuffBar(child, config)
+function SCM:SkinBuffBar(child)
+	if child.SCMBuffBarSkinApplied then
+		return
+	end
+
 	local options = SCM.db.profile.options
-	config = config or child.SCMConfig
+	local config = child.SCMConfig
 
 	local frameStrata = child.SCMAnchorFrameStrata or options.iconFrameStrata
 	if frameStrata and frameStrata ~= "" then
@@ -700,10 +705,18 @@ function SCM:SkinBuffBar(child, config)
 		local applicationsColour = rowConfig.applicationsColour or options.applicationsColour
 		applications:SetTextColor(applicationsColour.r, applicationsColour.g, applicationsColour.b, applicationsColour.a or 1)
 	end
+	child.SCMBuffBarSkinApplied = true
+end
+
+function SCM:SkinUnstyledBuffBars()
+	for _, child in ipairs(Icons.GetOrCacheChildren(BuffBarCooldownViewer)) do
+		self:SkinBuffBar(child)
+	end
 end
 
 function SCM:SkinBuffBars()
 	for _, child in ipairs({ BuffBarCooldownViewer:GetChildren() }) do
+		child.SCMBuffBarSkinApplied = nil
 		self:SkinBuffBar(child)
 	end
 end
