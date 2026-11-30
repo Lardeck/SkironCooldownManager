@@ -1,6 +1,8 @@
 local SCM = select(2, ...)
 SCM.Constants = {}
 
+SCM.isForever = WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
+
 local CONSTANTS = SCM.Constants
 
 BACKDROP_SCM_PIXEL = {
