@@ -2,13 +2,16 @@ local SCM = select(2, ...)
 
 local States = SCM.States
 local Icons = SCM.Icons
-local ToGlobalGroup = SCM.Utils.ToGlobalGroup
+local Utils = SCM.Utils
 local UpdateChildDesaturation = Icons.UpdateChildDesaturation
 
 local GLOBAL_GLOW_SUBREGION = SCM.Constants.GENERAL.GLOBAL_GLOW_SUBREGION
 local DEFAULT_BORDER_COLOR = { r = 1, g = 1, b = 1, a = 1 }
+local STANCES_BY_CLASS = SCM.Constants.CHARACTER.STANCES
 
 local trackedUsabilitySpells = {}
+local trackedStanceChildren = {}
+local currentFormID
 
 function States.HasEffectRules(config, effectKey)
 	local effectConfig = config and config.effectRules and config.effectRules[effectKey]
@@ -35,7 +38,8 @@ function States.PruneEffectRules(config, effectKey)
 	end
 end
 
-local function DoesRuleMatchState(ruleState, state)
+local function DoesRuleMatchState(rule, state)
+	local ruleState = rule.state
 	if not ruleState then
 		return false
 	end
@@ -60,6 +64,10 @@ local function DoesRuleMatchState(ruleState, state)
 		return state.TrackedSpell and state.TrackedSpell.usable and true or false
 	end
 
+	if ruleState == "stance" then
+		return currentFormID and currentFormID == rule.formID
+	end
+
 	return false
 end
 
@@ -67,7 +75,7 @@ local function GetFirstMatchedRule(rules, state, skipActiveFalse)
 	for index = 1, #rules do
 		local rule = rules[index]
 		local ruleState = rule.state
-		if DoesRuleMatchState(ruleState, state) and not (skipActiveFalse and ruleState == "active" and rule.enabled == false) then
+		if DoesRuleMatchState(rule, state) and not (skipActiveFalse and ruleState == "active" and rule.enabled == false) then
 			return rule
 		end
 	end
@@ -80,7 +88,7 @@ local function GetNextMatchedRule(rules, index, state)
 		local rule = rules[index]
 		index = index + 1
 
-		if DoesRuleMatchState(rule.state, state) then
+		if DoesRuleMatchState(rule, state) then
 			while index <= ruleCount and rules[index].elseIf do
 				index = index + 1
 			end
@@ -100,7 +108,7 @@ local function GetOrCreateState(child)
 	return state
 end
 
-local function HasUsableSpellRule(effectRules)
+local function HasRuleState(effectRules, stateKey)
 	if not effectRules then
 		return false
 	end
@@ -109,7 +117,7 @@ local function HasUsableSpellRule(effectRules)
 		local rules = effect.rules
 		if rules then
 			for index = 1, #rules do
-				if rules[index].state == "usableSpell" then
+				if rules[index].state == stateKey then
 					return true
 				end
 			end
@@ -171,7 +179,8 @@ local function ApplyGlowRules(child, state, config, effectConfig, refreshGlowOpt
 		end
 
 		if glowTypeOptions and glowFrame then
-			local key = "SCMStateGlow_" .. tostring(rule.state) .. "_" .. tostring(rule.subregion)
+			local ruleKey = rule.state == "stance" and rule.formID or rule.state
+			local key = "SCMStateGlow_" .. tostring(ruleKey) .. "_" .. tostring(rule.subregion)
 			activeStateGlows = activeStateGlows or {}
 			state.ActiveStateGlows = activeStateGlows
 
@@ -334,7 +343,8 @@ local function ApplyBorderRules(child, state, config, effectConfig)
 		end
 
 		if borderOptions and targetFrame then
-			local key = "SCMStateBorder_" .. tostring(rule.state) .. "_" .. tostring(rule.subregion)
+			local ruleKey = rule.state == "stance" and rule.formID or rule.state
+			local key = "SCMStateBorder_" .. tostring(ruleKey) .. "_" .. tostring(rule.subregion)
 			ShowStateBorder(child, state, targetFrame, key, borderOptions, refreshID)
 		end
 
@@ -485,7 +495,7 @@ function States.SyncSpellUsability(child, spellID, refreshOptions)
 		return false
 	end
 
-	local shouldTrack = HasUsableSpellRule(config.effectRules)
+	local shouldTrack = HasRuleState(config.effectRules, "usableSpell")
 	local previousSpell = state and state.TrackedSpell
 
 	if previousSpell and (not shouldTrack or previousSpell.id ~= spellID) then
@@ -525,6 +535,7 @@ function States.Reset(child)
 	States.StopStateGlows(child)
 	HideAllStateBorders(child)
 	States.UntrackSpellUsability(child)
+	trackedStanceChildren[child] = nil
 
 	local state = child.SCMState
 	if state and state.Desaturate ~= nil then
@@ -575,6 +586,24 @@ local function ApplyStateMutations(state, isActive, cooldownState, isOverridden)
 	return activeChanged, cooldownChanged, overriddenChanged
 end
 
+local function GetCurrentFormID()
+	local formID = GetShapeshiftFormID()
+	if issecretvalue(formID) then
+		return nil
+	end
+
+	local stances = STANCES_BY_CLASS[Utils.GetClass()]
+	if stances then
+		formID = formID or 0
+		for _, stance in ipairs(stances) do
+			if stance.formID == formID or (stance.aliases and stance.aliases[formID]) then
+				return stance.formID
+			end
+		end
+	end
+	return false
+end
+
 local function UpdateState(child, isActive, cooldownState, isOverridden, skipLayoutRefresh, refreshOptions, refreshGlowOptions)
 	local config = child and child.SCMConfig
 	if not config then
@@ -583,14 +612,26 @@ local function UpdateState(child, isActive, cooldownState, isOverridden, skipLay
 
 	local state = GetOrCreateState(child)
 	local effectRules = config.effectRules
+	local refreshRules = refreshOptions or not state.Initialized
+	if refreshRules then
+		if HasRuleState(effectRules, "stance") then
+			if not next(trackedStanceChildren) then
+				currentFormID = GetCurrentFormID()
+			end
+			trackedStanceChildren[child] = true
+		else
+			trackedStanceChildren[child] = nil
+		end
+	end
+
 	local activeChanged, cooldownChanged, overriddenChanged = ApplyStateMutations(state, isActive, cooldownState, isOverridden)
 
 	local cooldownEffect = effectRules and effectRules.cooldown
-	if cooldownState ~= nil or (cooldownEffect and (activeChanged or overriddenChanged or refreshOptions)) or (refreshOptions and state.CooldownRule) then
+	if cooldownState ~= nil or (cooldownEffect and (activeChanged or overriddenChanged or refreshRules)) or (refreshOptions and state.CooldownRule) then
 		ApplyCooldownRules(child, state, cooldownEffect)
 	end
 
-	if not (refreshOptions or refreshGlowOptions or activeChanged or cooldownChanged or overriddenChanged or not state.Initialized) then
+	if not (refreshRules or refreshGlowOptions or activeChanged or cooldownChanged or overriddenChanged) then
 		return
 	end
 
@@ -621,7 +662,7 @@ function States.SetOverriddenState(child, isOverridden, skipLayoutRefresh, refre
 	UpdateState(child, nil, nil, isOverridden, skipLayoutRefresh, refreshOptions, refreshGlowOptions)
 end
 
-local function RefreshChildForSpellUsability(child)
+local function RefreshTrackedChild(child)
 	local config = child.SCMConfig
 	local state = child.SCMState
 	if not (config and state) then
@@ -636,16 +677,30 @@ local function RefreshChildForSpellUsability(child)
 	return EvaluateEffects(child, state, config)
 end
 
-local function UpdateTrackedSpellChildren(spell, scopedGroups)
-	for child in pairs(spell.children) do
-		if RefreshChildForSpellUsability(child) and child.SCMGroup then
-			scopedGroups = scopedGroups or SCM:AcquireScopedGroupCache()
-			local group = child.SCMGlobal and ToGlobalGroup(child.SCMGroup) or child.SCMGroup
-			scopedGroups[group] = true
+local function UpdateTrackedChildren(children, scopedGroups)
+	for child in pairs(children) do
+		if RefreshTrackedChild(child) and child.SCMGroup then
+			local group = child.SCMGroup
+			if child.SCMBuffBar then
+				group = Utils.NormalizeBuffBarGroup(group)
+			elseif child.SCMGlobal then
+				group = Utils.ToGlobalGroup(group)
+			end
+			if group then
+				scopedGroups = scopedGroups or SCM:AcquireScopedGroupCache()
+				scopedGroups[group] = true
+			end
 		end
 	end
 
 	return scopedGroups
+end
+
+local function RefreshTrackedGroups(scopedGroups)
+	if scopedGroups then
+		SCM.CDM.OrderSpells(SCM.CDM.UPDATE_SCOPE.ALL, scopedGroups)
+		SCM:ReleaseScopedGroupCache(scopedGroups)
+	end
 end
 
 function States.UpdateSpellUsability()
@@ -658,12 +713,23 @@ function States.UpdateSpellUsability()
 		local usable = GetSpellUsable(spellID)
 		if usable ~= nil and spell.usable ~= usable then
 			spell.usable = usable
-			scopedGroups = UpdateTrackedSpellChildren(spell, scopedGroups)
+			scopedGroups = UpdateTrackedChildren(spell.children, scopedGroups)
 		end
 	end
 
-	if scopedGroups then
-		SCM.CDM.OrderSpells(SCM.CDM.UPDATE_SCOPE.ALL, scopedGroups)
-		SCM:ReleaseScopedGroupCache(scopedGroups)
+	RefreshTrackedGroups(scopedGroups)
+end
+
+function States.UpdateStance()
+	if not next(trackedStanceChildren) then
+		return
 	end
+
+	local formID = GetCurrentFormID()
+	if formID == nil or formID == currentFormID then
+		return
+	end
+
+	currentFormID = formID
+	RefreshTrackedGroups(UpdateTrackedChildren(trackedStanceChildren))
 end

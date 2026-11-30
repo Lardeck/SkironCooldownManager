@@ -115,3 +115,13 @@ local races = {
 for raceID, raceData in pairs(races) do
 	Constants.CHARACTER.RACES[raceID] = raceData
 end
+
+local druidStances = Constants.CHARACTER.STANCES.DRUID
+for _, stance in ipairs(druidStances) do
+	if stance.formID == 3 then
+		stance.aliases = { [4] = true, [27] = true, [29] = true }
+		break
+	end
+end
+table.insert(druidStances, { formID = 2, label = "Tree of Life" })
+table.insert(druidStances, { formID = 36, label = "Treant Form" })

@@ -99,6 +99,7 @@ CONSTANTS.GENERAL = {
 		["noitem"] = "No Item",
 		["recharging"] = "Recharging",
 		["usableSpell"] = "Usable (Spell)",
+		["stance"] = "Stance/Form",
 	},
 
 	STATES_SORTED = {

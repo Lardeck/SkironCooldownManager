@@ -3,6 +3,7 @@ local Options = SCM.Options
 local CDMOptions = Options.CDM
 local States = SCM.States
 local CONSTANTS = SCM.Constants.GENERAL
+local STANCES_BY_CLASS = SCM.Constants.CHARACTER.STANCES
 local AceGUI = LibStub("AceGUI-3.0")
 
 local effectOptions = {
@@ -71,45 +72,58 @@ local function GetSortedStatesForIcon(buttonData, isBuffBar)
 	return isBuffBar and CONSTANTS.STATES_SORTED.buffBar or CONSTANTS.STATES_SORTED[iconType] or CONSTANTS.STATES_SORTED.spell
 end
 
-local function GetUsedRuleStates(rules, currentRule)
-	local usedStates = {}
+local function GetUsedRuleChoices(rules, currentRule)
+	local usedChoices = {}
 	if not rules then
-		return usedStates
+		return usedChoices
 	end
 
 	for _, rule in ipairs(rules) do
 		if rule ~= currentRule and rule.state then
-			usedStates[rule.state] = true
+			local choice = rule.state == "stance" and rule.formID or rule.state
+			usedChoices[choice] = true
 		end
 	end
 
-	return usedStates
+	return usedChoices
 end
 
-local function GetRuleStateList(rules, currentRule, buttonData, isBuffBar)
-	local usedStates = GetUsedRuleStates(rules, currentRule)
+local function GetRuleChoices(rules, currentRule, buttonData, isBuffBar)
+	local usedChoices = GetUsedRuleChoices(rules, currentRule)
 	local states, statesSorted = {}, {}
-	local constantStatesSorted = GetSortedStatesForIcon(buttonData, isBuffBar)
+	local forms, formsSorted = {}, {}
+	local selectedState = currentRule and currentRule.state
+	local selectedFormID = selectedState == "stance" and currentRule.formID
 
-	for _, stateKey in ipairs(constantStatesSorted) do
-		if stateKey == currentRule.state or not usedStates[stateKey] then
+	for _, stateKey in ipairs(GetSortedStatesForIcon(buttonData, isBuffBar)) do
+		if stateKey == selectedState or not usedChoices[stateKey] then
 			states[stateKey] = CONSTANTS.STATES[stateKey]
 			tinsert(statesSorted, stateKey)
 		end
 	end
 
-	return states, statesSorted
-end
-
-local function GetAvailableRuleState(rules, buttonData, isBuffBar)
-	local constantStatesSorted = GetSortedStatesForIcon(buttonData, isBuffBar)
-	local usedStates = GetUsedRuleStates(rules)
-
-	for _, stateKey in ipairs(constantStatesSorted) do
-		if not usedStates[stateKey] then
-			return stateKey
+	local stances = STANCES_BY_CLASS[SCM.Utils.GetClass()]
+	if stances then
+		for _, stance in ipairs(stances) do
+			local formID = stance.formID
+			if formID == selectedFormID or not usedChoices[formID] then
+				forms[formID] = stance.label
+				tinsert(formsSorted, formID)
+			end
 		end
 	end
+
+	if selectedFormID and not forms[selectedFormID] then
+		forms[selectedFormID] = "Unavailable Stance/Form (" .. selectedFormID .. ")"
+		tinsert(formsSorted, selectedFormID)
+	end
+
+	if selectedState == "stance" or formsSorted[1] then
+		states.stance = CONSTANTS.STATES.stance
+		tinsert(statesSorted, "stance")
+	end
+
+	return states, statesSorted, forms, formsSorted
 end
 
 local function GetSubregionList(iconConfig, subregionType)
@@ -143,14 +157,14 @@ local function UpdateColorTable(color, r, g, b, a)
 	color.a = a
 end
 
-local function AddRuleValueControl(effectTabGroup, effectKey, iconConfig, rule, applyConfigUpdate, iconSettingsTabs)
+local function AddRuleValueControl(effectTabGroup, effectKey, iconConfig, rule, applyConfigUpdate, iconSettingsTabs, controlWidth)
 	local option = effectOptions[effectKey]
 	SetDefaultRuleValues(rule, effectKey, iconConfig)
 
 	if effectKey == "visibility" then
 		local valueDropdown = AceGUI:Create("Dropdown")
 		valueDropdown:SetLabel("Value")
-		valueDropdown:SetRelativeWidth(0.33)
+		valueDropdown:SetRelativeWidth(controlWidth)
 		valueDropdown:SetList(CONSTANTS.VISIBILITY, CONSTANTS.VISIBILITY_SORTED)
 		valueDropdown:SetValue(rule.value)
 		valueDropdown:SetCallback("OnValueChanged", function(_, _, value)
@@ -162,7 +176,7 @@ local function AddRuleValueControl(effectTabGroup, effectKey, iconConfig, rule, 
 	elseif effectKey == "desaturate" then
 		local enabled = AceGUI:Create("CheckBox")
 		enabled:SetLabel("Enabled")
-		enabled:SetRelativeWidth(0.33)
+		enabled:SetRelativeWidth(controlWidth)
 		enabled:SetValue(rule.enabled)
 		enabled:SetCallback("OnValueChanged", function(_, _, value)
 			rule.enabled = value and true or false
@@ -182,7 +196,7 @@ local function AddRuleValueControl(effectTabGroup, effectKey, iconConfig, rule, 
 
 		local swipeColor = AceGUI:Create("ColorPicker")
 		swipeColor:SetLabel("Swipe Color")
-		swipeColor:SetRelativeWidth(0.33)
+		swipeColor:SetRelativeWidth(controlWidth)
 		swipeColor:SetHasAlpha(true)
 		swipeColor:SetColor(rule.swipeColor.r, rule.swipeColor.g, rule.swipeColor.b, rule.swipeColor.a)
 		swipeColor:SetCallback("OnValueChanged", function(_, _, r, g, b, a)
@@ -224,7 +238,7 @@ local function AddRuleValueControl(effectTabGroup, effectKey, iconConfig, rule, 
 	elseif option.subregionType then
 		local subregionDropdown = AceGUI:Create("Dropdown")
 		subregionDropdown:SetLabel(option.name)
-		subregionDropdown:SetRelativeWidth(0.33)
+		subregionDropdown:SetRelativeWidth(controlWidth)
 		subregionDropdown:SetList(GetSubregionList(iconConfig, option.subregionType))
 		subregionDropdown:SetValue(rule.subregion)
 		subregionDropdown:SetCallback("OnValueChanged", function(_, _, value)
@@ -235,7 +249,7 @@ local function AddRuleValueControl(effectTabGroup, effectKey, iconConfig, rule, 
 
 		local subregionTargetDropdown = AceGUI:Create("Dropdown")
 		subregionTargetDropdown:SetLabel("Target")
-		subregionTargetDropdown:SetRelativeWidth(0.33)
+		subregionTargetDropdown:SetRelativeWidth(controlWidth)
 		subregionTargetDropdown:SetList(CONSTANTS.SUBREGION_TARGETS, CONSTANTS.SUBREGION_TARGETS_SORTED)
 		subregionTargetDropdown:SetValue(rule.subregionTargetType or "self")
 		effectTabGroup:AddChild(subregionTargetDropdown)
@@ -260,23 +274,45 @@ local function AddRuleValueControl(effectTabGroup, effectKey, iconConfig, rule, 
 end
 
 local function AddEffectRule(iconSettingsTabs, stateType, container, rules, buttonData, iconConfig, rule, ruleIndex, applyConfigUpdate, isBuffBar)
+	local isStance = rule.state == "stance"
+	local controlWidth = isStance and 0.25 or 0.33
+	local states, statesSorted, forms, formsSorted = GetRuleChoices(rules, rule, buttonData, isBuffBar)
 	local stateDropdown = AceGUI:Create("Dropdown")
 	stateDropdown:SetLabel("State")
-	stateDropdown:SetRelativeWidth(0.33)
-	stateDropdown:SetList(GetRuleStateList(rules, rule, buttonData, isBuffBar))
+	stateDropdown:SetRelativeWidth(controlWidth)
+	stateDropdown:SetList(states, statesSorted)
 	stateDropdown:SetValue(rule.state)
 	stateDropdown:SetCallback("OnValueChanged", function(_, _, value)
+		if value == rule.state then
+			return
+		end
+
 		rule.state = value
+		rule.formID = value == "stance" and formsSorted[1] or nil
 		applyConfigUpdate()
 		iconSettingsTabs:SelectByPath("state", stateType)
 	end)
 	container:AddChild(stateDropdown)
 
-	AddRuleValueControl(container, stateType, iconConfig, rule, applyConfigUpdate, iconSettingsTabs)
+	if isStance then
+		local formDropdown = AceGUI:Create("Dropdown")
+		formDropdown:SetLabel(CONSTANTS.STATES.stance)
+		formDropdown:SetRelativeWidth(controlWidth)
+		formDropdown:SetList(forms, formsSorted)
+		formDropdown:SetValue(rule.formID)
+		formDropdown:SetCallback("OnValueChanged", function(_, _, value)
+			rule.formID = value
+			applyConfigUpdate()
+			iconSettingsTabs:SelectByPath("state", stateType)
+		end)
+		container:AddChild(formDropdown)
+	end
+
+	AddRuleValueControl(container, stateType, iconConfig, rule, applyConfigUpdate, iconSettingsTabs, controlWidth)
 
 	local elseIf = AceGUI:Create("CheckBox")
 	elseIf:SetLabel("Else If")
-	elseIf:SetRelativeWidth(stateType == "cooldown" and 0.25 or 0.33)
+	elseIf:SetRelativeWidth(stateType == "cooldown" and 0.25 or controlWidth)
 	elseIf:SetValue(rule.elseIf)
 	elseIf:SetDisabled(ruleIndex == 1)
 	elseIf:SetCallback("OnValueChanged", function(_, _, value)
@@ -361,7 +397,8 @@ local function AddEffectOptions(iconSettingsTabs, stateType, container, buttonDa
 		container:AddChild(separator)
 	end
 
-	local ruleState = GetAvailableRuleState(rules, buttonData, isBuffBar)
+	local _, availableStates, _, availableForms = GetRuleChoices(rules, nil, buttonData, isBuffBar)
+	local ruleState = availableStates[1]
 	local addRule = AceGUI:Create("Button")
 	addRule:SetText("Add Rule")
 	addRule:SetRelativeWidth(0.33)
@@ -389,6 +426,7 @@ local function AddEffectOptions(iconSettingsTabs, stateType, container, buttonDa
 
 		local rule = {
 			state = ruleState,
+			formID = ruleState == "stance" and availableForms[1] or nil,
 		}
 
 		SetDefaultRuleValues(rule, stateType, iconConfig)

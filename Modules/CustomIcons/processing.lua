@@ -29,7 +29,7 @@ local function ProcessCustomIcon(id, config, validChildren, refreshOptions, refr
 	end
 
 	if not CustomIcons.ShouldCreateCustomIcon(config) or not LoadConditions.ShouldLoad(config) then
-		States.UntrackSpellUsability(frame)
+		States.Reset(frame)
 		Icons.SetChildVisibilityState(frame, false, true)
 		return
 	end

@@ -48,6 +48,8 @@ function SCM:PLAYER_ENTERING_WORLD(isInitialLogin, isReload)
 		eventFrame:RegisterEvent("SPELL_UPDATE_USES")
 		eventFrame:RegisterEvent("SPELLS_CHANGED")
 		eventFrame:RegisterEvent("SPELL_UPDATE_USABLE")
+		eventFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
+		eventFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORMS")
 		eventFrame:RegisterEvent("SPELL_RANGE_CHECK_UPDATE")
 		eventFrame:RegisterEvent("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW")
 		eventFrame:RegisterEvent("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE")
@@ -78,6 +80,7 @@ function SCM:PLAYER_ENTERING_WORLD(isInitialLogin, isReload)
 
 	self.isInInstance = IsInInstance()
 	self.refreshEquipmentSlotIcons = true
+	self:UPDATE_SHAPESHIFT_FORM()
 end
 
 function SCM:BAG_UPDATE_DELAYED()
@@ -153,6 +156,12 @@ function SCM:SPELL_UPDATE_USABLE()
 	SCM.CustomIcons.UpdateSpellUsability()
 	SCM.States.UpdateSpellUsability()
 end
+
+function SCM:UPDATE_SHAPESHIFT_FORM()
+	self:RequestLayoutUpdate(SCM.States, SCM.States.UpdateStance)
+end
+
+SCM.UPDATE_SHAPESHIFT_FORMS = SCM.UPDATE_SHAPESHIFT_FORM
 
 function SCM:SPELL_RANGE_CHECK_UPDATE(spellID, isInRange, checksRange)
 	SCM.CustomIcons.UpdateSpellRange(spellID, isInRange, checksRange)

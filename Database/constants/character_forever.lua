@@ -10,3 +10,7 @@ Constants.CHARACTER.RACES[96] = {
     pair = 95,
     faction = "Horde",
 }
+
+local druidStances = Constants.CHARACTER.STANCES.DRUID
+table.insert(druidStances, { formID = 4, label = "Aquatic Form" })
+table.insert(druidStances, { formID = 8, label = "Dire Bear Form" })
