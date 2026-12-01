@@ -68,7 +68,7 @@
 		<Scripts>
 			<OnLoad method="OnLoad" />
 			<OnEvent method="OnEvent" />
-			<OnHide method="OnHide" />
+			<OnShow method="RefreshSwingTimerDisplay" />
 			<OnAttributeChanged method="OnAttributeChanged" />
 		</Scripts>
 	</Frame>

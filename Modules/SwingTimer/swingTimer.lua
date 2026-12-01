@@ -131,10 +131,14 @@ function SCMSwingTimerMixin:OnAttributeChanged(name)
 	end
 end
 
-function SCMSwingTimerMixin:OnHide()
-	if self:HasSwingTimer() then
-		self:ClearSwingTimer()
+function SCMSwingTimerMixin:RefreshSwingTimerDisplay()
+	if not self:IsVisible() or not self.durationObject:IsActive() then
+		return
 	end
+
+	self.StatusBar:SetTimerDuration(self.durationObject, self.interpolation, Enum.StatusBarTimerDirection.ElapsedTime)
+	self.durationTextBinding:Enable()
+	self.durationTextBinding:UpdateFontString()
 end
 
 function SCMSwingTimerMixin:HasSwingTimer()
@@ -249,18 +253,15 @@ function SCMSwingTimerMixin:UpdateSwingTimerDuration()
 end
 
 function SCMSwingTimerMixin:SetSwingTimerDuration(duration, elapsedPercent)
-	if issecretvalue(duration) or not duration or duration <= 0 or self:GetAttribute("statehidden") then
+	if issecretvalue(duration) or not duration or duration <= 0 then
 		return
 	end
 
 	self.durationObject:SetTimeFromStart(GetTime() - elapsedPercent * duration, duration)
 	self.StatusBar:SetReverseFill(self.reverseFill)
-	self.StatusBar:SetTimerDuration(self.durationObject, self.interpolation, Enum.StatusBarTimerDirection.ElapsedTime)
-
-	self.durationTextBinding:Enable()
-	self.durationTextBinding:UpdateFontString()
 	self.expirationSignals:SignalAt(self.swingType, self.durationObject:GetEndTime())
 
+	self:RefreshSwingTimerDisplay()
 	self:UpdateSparkVisibility()
 	if self.barOptions.hideWhileInactive then
 		self:UpdateShownState()
@@ -430,10 +431,7 @@ function SCMSwingTimerMixin:ApplyAppearance()
 	self.StatusBar.Duration:SetShown(options.showValues and options.showDurationText)
 
 	self:ApplySpark()
-
-	if self:HasSwingTimer() then
-		self.StatusBar:SetTimerDuration(self.durationObject, self.interpolation, Enum.StatusBarTimerDirection.ElapsedTime)
-	end
+	self:RefreshSwingTimerDisplay()
 end
 
 function SCMSwingTimerMixin:ApplyVisibility()
