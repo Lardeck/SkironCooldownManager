@@ -6,6 +6,7 @@ local Utils = SCM.Utils
 local UpdateChildDesaturation = Icons.UpdateChildDesaturation
 
 local GLOBAL_GLOW_SUBREGION = SCM.Constants.GENERAL.GLOBAL_GLOW_SUBREGION
+local DEFAULT_ICON_COLOR = SCM.Constants.GENERAL.DEFAULT_ICON_COLOR
 local DEFAULT_BORDER_COLOR = { r = 1, g = 1, b = 1, a = 1 }
 local STANCES_BY_CLASS = SCM.Constants.CHARACTER.STANCES
 
@@ -420,11 +421,25 @@ local function ApplyDesaturateRules(child, state, config, effectRules)
 	end
 end
 
+local function ApplyColorRules(child, state, effectConfig)
+	local rules = effectConfig and effectConfig.rules
+	local rule = rules and GetFirstMatchedRule(rules, state)
+	local color = rule and (rule.color or DEFAULT_ICON_COLOR)
+	if state.Color ~= color then
+		state.Color = color
+		Icons.UpdateChildColor(child, color)
+	end
+end
+
 local function EvaluateEffects(child, state, config, refreshGlowOptions)
 	local effectRules = config.effectRules
 	local visibilityChanged = ApplyVisibilityRules(state, effectRules)
 
 	ApplyDesaturateRules(child, state, config, effectRules)
+	local colorEffect = effectRules and effectRules.color
+	if colorEffect or state.Color then
+		ApplyColorRules(child, state, colorEffect)
+	end
 
 	if effectRules and effectRules.glow then
 		ApplyGlowRules(child, state, config, effectRules.glow, refreshGlowOptions)
@@ -541,6 +556,9 @@ function States.Reset(child)
 	if state and state.Desaturate ~= nil then
 		UpdateChildDesaturation(child, false)
 	end
+	if state and state.Color then
+		Icons.UpdateChildColor(child)
+	end
 
 	child.SCMState = nil
 end
@@ -635,7 +653,7 @@ local function UpdateState(child, isActive, cooldownState, isOverridden, skipLay
 		return
 	end
 
-	if not effectRules and state.Visibility and state.Desaturate == nil and not state.ActiveStateGlows and not state.ActiveStateBorders then
+	if not effectRules and state.Visibility and state.Desaturate == nil and not state.Color and not state.ActiveStateGlows and not state.ActiveStateBorders then
 		state.Initialized = true
 		return
 	end

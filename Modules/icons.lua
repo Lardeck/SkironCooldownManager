@@ -123,3 +123,48 @@ function Icons.UpdateChildDesaturation(child, shouldDesaturate, forceDesaturatio
 		end
 	end
 end
+
+local function SetRuleColor(texture, color)
+	texture.SCMRuleColor = nil
+	texture:SetVertexColor(color.r, color.g, color.b, color.a)
+	texture.SCMRuleColor = color
+end
+
+local function OnSetVertexColor(texture, r, g, b, ...)
+	local color = texture.SCMRuleColor
+	if not color then
+		return
+	end
+
+	local native = texture.SCMNativeColor
+	native.r, native.g, native.b, native.a = r, g, b, ... or native.a or 1
+
+	SetRuleColor(texture, color)
+end
+
+function Icons.UpdateChildColor(child, color)
+	if not child.Icon then
+		return
+	end
+
+	local texture = child.Icon.Icon or child.Icon
+	local native = texture.SCMNativeColor
+	if color then
+		if not native then
+			native = {}
+			texture.SCMNativeColor = native
+			hooksecurefunc(texture, "SetVertexColor", OnSetVertexColor)
+		end
+		if not texture.SCMRuleColor then
+			native.r, native.g, native.b, native.a = texture:GetVertexColor()
+			if not issecretvalue(native.r) and not native.r then
+				native.r, native.g, native.b, native.a = 1, 1, 1, 1
+			end
+		end
+		SetRuleColor(texture, color)
+	elseif texture.SCMRuleColor then
+		texture.SCMRuleColor = nil
+		texture:SetVertexColor(native.r, native.g, native.b, native.a)
+		wipe(native)
+	end
+end

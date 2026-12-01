@@ -7,6 +7,7 @@ local AceGUI = LibStub("AceGUI-3.0")
 local stateTypeTree = {
 	{ value = "visibility", text = "Visibility" },
 	{ value = "desaturate", text = "Desaturate" },
+	{ value = "color", text = "Color" },
 	{ value = "glow", text = "Glow" },
 	{ value = "border", text = "Border" },
 	{ value = "cooldown", text = "Cooldown" },

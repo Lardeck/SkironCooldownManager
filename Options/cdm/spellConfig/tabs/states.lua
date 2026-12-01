@@ -15,6 +15,7 @@ local effectOptions = {
 		name = "Desaturate",
 		defaultEnabled = true,
 	},
+	color = { name = "Color" },
 	glow = {
 		name = "Glow Settings",
 		subregionType = "glow",
@@ -150,11 +151,20 @@ local function GetSubregionList(iconConfig, subregionType)
 	return subregions, subregionsSorted
 end
 
-local function UpdateColorTable(color, r, g, b, a)
-	color.r = r
-	color.g = g
-	color.b = b
-	color.a = a
+local function AddRuleColorPicker(parent, rule, key, label, width, applyConfigUpdate)
+	local color = rule[key] or CONSTANTS.DEFAULT_ICON_COLOR
+	local picker = AceGUI:Create("ColorPicker")
+	picker:SetLabel(label)
+	picker:SetRelativeWidth(width)
+	picker:SetHasAlpha(true)
+	picker:SetColor(color.r, color.g, color.b, color.a)
+	local function SetColor(_, _, r, g, b, a)
+		rule[key] = { r = r, g = g, b = b, a = a }
+		applyConfigUpdate()
+	end
+	picker:SetCallback("OnValueChanged", SetColor)
+	picker:SetCallback("OnValueConfirmed", SetColor)
+	parent:AddChild(picker)
 end
 
 local function AddRuleValueControl(effectTabGroup, effectKey, iconConfig, rule, applyConfigUpdate, iconSettingsTabs, controlWidth)
@@ -183,6 +193,8 @@ local function AddRuleValueControl(effectTabGroup, effectKey, iconConfig, rule, 
 			applyConfigUpdate()
 		end)
 		effectTabGroup:AddChild(enabled)
+	elseif effectKey == "color" then
+		AddRuleColorPicker(effectTabGroup, rule, "color", option.name, controlWidth, applyConfigUpdate)
 	elseif effectKey == "cooldown" then
 		local drawSwipe = AceGUI:Create("CheckBox")
 		drawSwipe:SetLabel("Draw Swipe")
@@ -194,16 +206,7 @@ local function AddRuleValueControl(effectTabGroup, effectKey, iconConfig, rule, 
 		end)
 		effectTabGroup:AddChild(drawSwipe)
 
-		local swipeColor = AceGUI:Create("ColorPicker")
-		swipeColor:SetLabel("Swipe Color")
-		swipeColor:SetRelativeWidth(controlWidth)
-		swipeColor:SetHasAlpha(true)
-		swipeColor:SetColor(rule.swipeColor.r, rule.swipeColor.g, rule.swipeColor.b, rule.swipeColor.a)
-		swipeColor:SetCallback("OnValueChanged", function(_, _, r, g, b, a)
-			UpdateColorTable(rule.swipeColor, r, g, b, a)
-			applyConfigUpdate()
-		end)
-		effectTabGroup:AddChild(swipeColor)
+		AddRuleColorPicker(effectTabGroup, rule, "swipeColor", "Swipe Color", controlWidth, applyConfigUpdate)
 
 		local drawEdge = AceGUI:Create("CheckBox")
 		drawEdge:SetLabel("Draw Edge")
@@ -225,16 +228,7 @@ local function AddRuleValueControl(effectTabGroup, effectKey, iconConfig, rule, 
 		end)
 		effectTabGroup:AddChild(reverse)
 
-		local edgeColor = AceGUI:Create("ColorPicker")
-		edgeColor:SetLabel("Edge Color")
-		edgeColor:SetRelativeWidth(0.25)
-		edgeColor:SetHasAlpha(true)
-		edgeColor:SetColor(rule.edgeColor.r, rule.edgeColor.g, rule.edgeColor.b, rule.edgeColor.a)
-		edgeColor:SetCallback("OnValueChanged", function(_, _, r, g, b, a)
-			UpdateColorTable(rule.edgeColor, r, g, b, a)
-			applyConfigUpdate()
-		end)
-		effectTabGroup:AddChild(edgeColor)
+		AddRuleColorPicker(effectTabGroup, rule, "edgeColor", "Edge Color", 0.25, applyConfigUpdate)
 	elseif option.subregionType then
 		local subregionDropdown = AceGUI:Create("Dropdown")
 		subregionDropdown:SetLabel(option.name)

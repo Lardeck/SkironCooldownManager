@@ -11,6 +11,7 @@ BACKDROP_SCM_PIXEL = {
 }
 
 CONSTANTS.GENERAL = {
+	DEFAULT_ICON_COLOR = { r = 1, g = 1, b = 1, a = 1 },
 	ANCHOR_POINTS = {
 		TOPLEFT = "TOPLEFT",
 		TOP = "TOP",
