@@ -31,19 +31,12 @@ Cache.cachedScopedAnchorGroups = {
 	buffBar = {},
 }
 
-function SCM:ClearChildrenCache()
-	wipe(Cache.cachedChildrenTbl)
-end
-
-function SCM:ClearViewerChildrenCache()
-	wipe(Cache.cachedViewerChildren)
-end
-
 function SCM:ResetCooldownViewerRuntimeState()
 	local resetChild = self.Utils.ResetChildSCMState
 	for viewerName in pairs(SCM.Constants.CDM.COOLDOWN_VIEWER_NAME_TO_INDEX) do
 		local viewer = _G[viewerName]
 		if viewer then
+			viewer.SCMChildrenDirty = nil
 			local cachedChildren = Cache.cachedViewerChildren[viewer]
 			if cachedChildren then
 				for _, child in ipairs(cachedChildren) do
@@ -74,11 +67,14 @@ end
 
 function SCM:InvalidateViewerChildrenCache(viewer)
 	if viewer then
-		Cache.cachedViewerChildren[viewer] = nil
+		viewer.SCMChildrenDirty = true
 		return
 	end
 
-	self:ClearViewerChildrenCache()
+	for cachedViewer in pairs(Cache.cachedViewerChildren) do
+		cachedViewer.SCMChildrenDirty = nil
+	end
+	wipe(Cache.cachedViewerChildren)
 end
 
 function SCM:InvalidatePixelPerfectCache()

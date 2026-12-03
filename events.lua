@@ -46,7 +46,6 @@ function SCM:PLAYER_ENTERING_WORLD(isInitialLogin, isReload)
 		eventFrame:RegisterEvent("SPELL_UPDATE_COOLDOWN")
 		eventFrame:RegisterEvent("SPELL_UPDATE_CHARGES")
 		eventFrame:RegisterEvent("SPELL_UPDATE_USES")
-		eventFrame:RegisterEvent("SPELLS_CHANGED")
 		eventFrame:RegisterEvent("SPELL_UPDATE_USABLE")
 		eventFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
 		eventFrame:RegisterEvent("SPELL_RANGE_CHECK_UPDATE")
@@ -55,6 +54,7 @@ function SCM:PLAYER_ENTERING_WORLD(isInitialLogin, isReload)
 		eventFrame:RegisterEvent("COOLDOWN_VIEWER_SPELL_OVERRIDE_UPDATED")
 		eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
 		eventFrame:RegisterEvent("TRAIT_CONFIG_UPDATED")
+		eventFrame:RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE")
 		eventFrame:RegisterEvent("ACTIVE_PLAYER_SPECIALIZATION_CHANGED")
 		eventFrame:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
 		eventFrame:RegisterEvent("UI_SCALE_CHANGED")
@@ -65,6 +65,8 @@ function SCM:PLAYER_ENTERING_WORLD(isInitialLogin, isReload)
 
 		if SCM.isForever then
 			eventFrame:RegisterUnitEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
+		else
+			eventFrame:RegisterEvent("PLAYER_PVP_TALENT_UPDATE")
 		end
 
 		SCM.initialized = true
@@ -199,19 +201,46 @@ function SCM:PLAYER_EQUIPED_SPELLS_CHANGED()
 	eventFrame:UnregisterEvent("PLAYER_EQUIPED_SPELLS_CHANGED")
 end
 
+local spellRefreshPending
+
+local function RefreshSpells()
+	if not spellRefreshPending or SCM.InCombatLockdown then
+		return
+	end
+
+	spellRefreshPending = nil
+	SCM.RefreshCooldownViewerData(true)
+end
+
+local function QueueSpellRefresh()
+	if spellRefreshPending then
+		return
+	end
+
+	spellRefreshPending = true
+	if not SCM.InCombatLockdown then
+		C_Timer.After(0.5, RefreshSpells)
+	end
+end
+
 function SCM:PLAYER_REGEN_DISABLED()
 	self.InCombatLockdown = true
 end
 function SCM:PLAYER_REGEN_ENABLED()
 	self.InCombatLockdown = nil
+	SCM.CustomIcons.ApplyPendingVisibilityDrivers()
 
 	if not self.appliedOptions then
+		spellRefreshPending = nil
 		self:ApplyOptions()
 		SCM.RefreshCooldownViewerData()
 		return
 	end
 
-	if self.refreshEquipmentSlotIcons then
+	if spellRefreshPending then
+		self.refreshEquipmentSlotIcons = nil
+		RefreshSpells()
+	elseif self.refreshEquipmentSlotIcons then
 		self:PLAYER_EQUIPMENT_CHANGED()
 	end
 	QueueCooldownUpdate()
@@ -229,27 +258,9 @@ function SCM:EDIT_MODE_LAYOUTS_UPDATED()
 	SCM.RefreshCooldownViewerData(false, true)
 end
 
-local spellBookRefreshQueued
-
-local function RefreshSpellBookLoadConditions()
-	spellBookRefreshQueued = nil
-	SCM:ApplyAllCDManagerConfigs()
-end
-
-function SCM:SPELLS_CHANGED()
-	if spellBookRefreshQueued then
-		return
-	end
-
-	spellBookRefreshQueued = true
-	C_Timer.After(0.1, RefreshSpellBookLoadConditions)
-end
-
-function SCM:TRAIT_CONFIG_UPDATED()
-	C_Timer.After(0.5, function()
-		SCM.RefreshCooldownViewerData(true)
-	end)
-end
+SCM.TRAIT_CONFIG_UPDATED = QueueSpellRefresh
+SCM.PLAYER_PVP_TALENT_UPDATE = QueueSpellRefresh
+SCM.LEARNED_SPELL_IN_SKILL_LINE = QueueSpellRefresh
 
 function SCM:ACTIVE_PLAYER_SPECIALIZATION_CHANGED()
 	C_Timer.After(0.5, function()
@@ -312,8 +323,9 @@ function SCM.InitializeEventFrame()
 	eventFrame = CreateFrame("Frame")
 	eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 	eventFrame:SetScript("OnEvent", function(_, event, ...)
-		if SCM[event] then
-			SCM[event](SCM, ...)
+		local handler = SCM[event]
+		if handler then
+			handler(SCM, ...)
 		end
 	end)
 end

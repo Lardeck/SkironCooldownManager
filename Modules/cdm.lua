@@ -8,7 +8,6 @@ local AddChildToGroup = Utils.AddChildToGroup
 local CustomIcons = SCM.CustomIcons
 
 local Icons = SCM.Icons
-local Utils = SCM.Utils
 local CDM = SCM.CDM
 
 local UPDATE_SCOPE = {
@@ -101,18 +100,13 @@ local function AddChildToScopedGroup(validChildren, group, child, isGlobal)
 end
 CDM.AddChildToScopedGroup = AddChildToScopedGroup
 
-local function CollectScopedAnchorGroups(updateScope, config)
-	if updateScope ~= UPDATE_SCOPE.ESSENTIAL_UTILITY then
-		return Icons.CollectScopedAnchorGroups(updateScope, config, VIEWER_UPDATE_MAPPING)
+local function CollectScopedAnchorGroups(updateScope, config, targetGroups)
+	if updateScope == UPDATE_SCOPE.ESSENTIAL_UTILITY then
+		targetGroups = Icons.CollectScopedAnchorGroups(UPDATE_SCOPE.ESSENTIAL, config, VIEWER_UPDATE_MAPPING, targetGroups)
+		updateScope = UPDATE_SCOPE.UTILITY
 	end
 
-	local targetGroups = Icons.CollectScopedAnchorGroups(UPDATE_SCOPE.ESSENTIAL, config, VIEWER_UPDATE_MAPPING)
-
-	for group in pairs(Icons.CollectScopedAnchorGroups(UPDATE_SCOPE.UTILITY, config, VIEWER_UPDATE_MAPPING)) do
-		targetGroups[group] = true
-	end
-
-	return targetGroups
+	return Icons.CollectScopedAnchorGroups(updateScope, config, VIEWER_UPDATE_MAPPING, targetGroups)
 end
 
 local function GetAnchorState(group)
@@ -261,27 +255,7 @@ local function UpdateAnchorChain(changedGroups, config)
 	SCM:ReleaseScopedGroupCache(visitedGroups)
 end
 
-local layoutUpdateScheduled, pendingLayoutUpdate, pendingRefreshOptions, pendingRefreshGlowOptions
-
-local function OrderCDManagerSpells(updateScope, scopedAnchorGroupsOverride, refreshOptions, refreshGlowOptions, forceLayout)
-	if layoutUpdateScheduled and (not forceLayout or CDM.isLayoutInProgress) then
-		pendingLayoutUpdate = true
-		pendingRefreshOptions = pendingRefreshOptions or refreshOptions
-		pendingRefreshGlowOptions = pendingRefreshGlowOptions or refreshGlowOptions
-		return
-	end
-	if not layoutUpdateScheduled then
-		layoutUpdateScheduled = true
-		C_Timer.After(0.1, function()
-			layoutUpdateScheduled = nil
-			if pendingLayoutUpdate then
-				local options, glows = pendingRefreshOptions, pendingRefreshGlowOptions
-				pendingLayoutUpdate, pendingRefreshOptions, pendingRefreshGlowOptions = nil, nil, nil
-				OrderCDManagerSpells(UPDATE_SCOPE.ALL, nil, options, glows)
-			end
-		end)
-	end
-	updateScope = updateScope or UPDATE_SCOPE.ALL
+local function ApplyViewerLayout(updateScope, scopedAnchorGroups, refreshOptions, refreshGlowOptions)
 	CDM.isLayoutInProgress = true
 
 	Cache.cachedViewerScale = 1
@@ -290,9 +264,8 @@ local function OrderCDManagerSpells(updateScope, scopedAnchorGroupsOverride, ref
 	wipe(Cache.cachedCooldownFrameTbl)
 
 	local config = SCM.currentConfig
-	local isFullAllUpdate = updateScope == UPDATE_SCOPE.ALL and not scopedAnchorGroupsOverride
-	local isFullBuffBarUpdate = updateScope == UPDATE_SCOPE.BUFF_BAR and not scopedAnchorGroupsOverride
-	local scopedAnchorGroups = scopedAnchorGroupsOverride
+	local isFullAllUpdate = updateScope == UPDATE_SCOPE.ALL and not scopedAnchorGroups
+	local isFullBuffBarUpdate = updateScope == UPDATE_SCOPE.BUFF_BAR and not scopedAnchorGroups
 	if not scopedAnchorGroups and not isFullBuffBarUpdate then
 		scopedAnchorGroups = CollectScopedAnchorGroups(updateScope, config)
 	end
@@ -405,8 +378,87 @@ local function OrderCDManagerSpells(updateScope, scopedAnchorGroupsOverride, ref
 
 	if SCM.SCMRefreshMatchedBuffBarWidths and not InCombatLockdown() then
 		SCM.SCMRefreshMatchedBuffBarWidths = nil
-		OrderCDManagerSpells(UPDATE_SCOPE.BUFF_BAR)
+		CDM.OrderSpells(UPDATE_SCOPE.BUFF_BAR)
 	end
 end
 
-CDM.OrderSpells = OrderCDManagerSpells
+local layoutUpdateScheduled
+local pendingLayout = { viewers = {}, groups = {} }
+local drainingLayout = { viewers = {}, groups = {} }
+
+local function QueueLayout(scope, groups, refreshOptions, refreshGlowOptions)
+	local batch = pendingLayout
+	if not batch.scope then
+		batch.scope = scope
+	elseif batch.scope ~= scope then
+		batch.scope = UPDATE_SCOPE.ALL
+	end
+	batch.refreshOptions = batch.refreshOptions or refreshOptions
+	batch.refreshGlowOptions = batch.refreshGlowOptions or refreshGlowOptions
+	if not groups then
+		batch.viewers[scope] = true
+	elseif not batch.viewers[UPDATE_SCOPE.ALL] then
+		for group in pairs(groups) do
+			batch.groups[group] = true
+		end
+	end
+end
+
+local function ApplyQueuedLayout(batch)
+	local viewers = batch.viewers
+	local groups = batch.groups
+	local fullBuffBars = viewers[UPDATE_SCOPE.BUFF_BAR]
+	if viewers[UPDATE_SCOPE.ALL] or (batch.scope == UPDATE_SCOPE.BUFF_BAR and fullBuffBars) then
+		groups = nil
+	else
+		local config = SCM.currentConfig
+		for scope in pairs(viewers) do
+			if scope == UPDATE_SCOPE.BUFF_BAR then
+				if config.buffBarsAnchorConfig then
+					for index = 1, #config.buffBarsAnchorConfig do
+						local group = ToBuffBarGroup(index)
+						local state = Cache.cachedAnchorStates[group]
+						if state then
+							state.layoutSignature = nil
+						end
+						groups[group] = true
+					end
+				end
+			else
+				CollectScopedAnchorGroups(scope, config, groups)
+			end
+		end
+	end
+
+	ApplyViewerLayout(batch.scope, groups, batch.refreshOptions, batch.refreshGlowOptions)
+	if fullBuffBars and groups then
+		SCM:SkinUnstyledBuffBars()
+	end
+end
+
+local function FlushPendingLayout()
+	if not pendingLayout.scope then
+		layoutUpdateScheduled = nil
+		return
+	end
+
+	pendingLayout, drainingLayout = drainingLayout, pendingLayout
+	wipe(pendingLayout.groups)
+	wipe(pendingLayout.viewers)
+	pendingLayout.scope, pendingLayout.refreshOptions, pendingLayout.refreshGlowOptions = nil, nil, nil
+	C_Timer.After(0.1, FlushPendingLayout)
+	ApplyQueuedLayout(drainingLayout)
+end
+
+function CDM.OrderSpells(scope, groups, refreshOptions, refreshGlowOptions, forceLayout)
+	scope = scope or UPDATE_SCOPE.ALL
+	if layoutUpdateScheduled and (not forceLayout or CDM.isLayoutInProgress) then
+		QueueLayout(scope, groups, refreshOptions, refreshGlowOptions)
+		return
+	end
+	if not layoutUpdateScheduled then
+		layoutUpdateScheduled = true
+		C_Timer.After(0.1, FlushPendingLayout)
+	end
+	ApplyViewerLayout(scope, groups, refreshOptions, refreshGlowOptions)
+end

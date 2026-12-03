@@ -244,6 +244,18 @@ local function OnRegularCooldownChanged(self, changeType)
 	QueueRegularIconStateSync(parent)
 end
 
+local function OnRegularCooldownSet(self)
+	OnRegularCooldownChanged(self, "SET")
+end
+
+local function OnRegularCooldownClear(self)
+	OnRegularCooldownChanged(self, "CLEAR")
+end
+
+local function OnRegularCooldownDone(self)
+	OnRegularCooldownChanged(self, "DONE")
+end
+
 function Cooldowns.SetupCooldownHooks(child, options)
 	if not child.Cooldown then
 		return
@@ -254,17 +266,11 @@ function Cooldowns.SetupCooldownHooks(child, options)
 		return
 	end
 
-	Cooldowns.SetupCooldownHook(child.Cooldown, function(self)
-		OnRegularCooldownChanged(self, "SET")
-	end)
-	hooksecurefunc(child.Cooldown, "Clear", function(self)
-		OnRegularCooldownChanged(self, "CLEAR")
-	end)
+	Cooldowns.SetupCooldownHook(child.Cooldown, OnRegularCooldownSet)
+	hooksecurefunc(child.Cooldown, "Clear", OnRegularCooldownClear)
 
 	child.Cooldown.SCMParent = child
-	child.Cooldown:HookScript("OnCooldownDone", function(self)
-		OnRegularCooldownChanged(self, "DONE")
-	end)
+	child.Cooldown:HookScript("OnCooldownDone", OnRegularCooldownDone)
 
 	-- hooksecurefunc(child, "RefreshIconDesaturation", QueueRegularIconStateSync)
 	-- hooksecurefunc(child, "AddVisualDataSource_Aura", QueueRegularIconStateSync)

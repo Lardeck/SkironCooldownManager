@@ -1,6 +1,7 @@
 local SCM = select(2, ...)
 
 local CustomIcons = SCM.CustomIcons
+local LoadConditions = SCM.LoadConditions
 local Cooldowns = SCM.Cooldowns
 local Cache = SCM.Cache
 local Icons = SCM.Icons
@@ -133,7 +134,7 @@ local function UpdateCountTextForConfigTable(customConfig)
 
 	for id, config in pairs(customConfig) do
 		local frame = CustomItemFrames[id]
-		if frame and not frame.SCMReleased then
+		if frame and not frame.SCMReleased and LoadConditions.ShouldLoad(config) then
 			local iconType = frame.SCMIconType
 			if iconType ~= "empty" then
 				local previousItemID = frame.SCMItemID

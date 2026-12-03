@@ -12,6 +12,7 @@ local CustomItemFrames = CustomIcons.ItemFrames
 local CustomSpellFrames = CustomIcons.SpellFrames
 
 local CustomIconFramePool
+local pendingVisibilityDrivers = {}
 
 function CustomIcons.GetCustomIconFrames(config)
 	local iconType = GetIconType(config)
@@ -27,6 +28,7 @@ function CustomIcons.GetCustomIconFrames(config)
 end
 
 local function ResetCustomIconFrame(_, frame)
+	pendingVisibilityDrivers[frame] = nil
 	local customFrames = frame.SCMFrameRegistry
 	local frameID = frame.SCMFrameID
 	ResetChildSCMState(frame)
@@ -167,7 +169,7 @@ function CustomIcons.GetCustomIconTexture(config, iconType, frame)
 	end
 end
 
-local function ConfigureCustomIconFrame(frame, id, config, anchorGroup, isGlobal)
+local function ConfigureCustomIconFrame(frame, id, config, isGlobal)
 	frame:SetScale(Cache.cachedViewerScale or 1)
 
 	if frame.SCMConfig then
@@ -182,7 +184,7 @@ local function ConfigureCustomIconFrame(frame, id, config, anchorGroup, isGlobal
 	frame.SCMOrder = config.order
 	frame.SCMCooldownID = id
 	frame.SCMIconType = GetIconType(config)
-	frame.SCMGroup = anchorGroup
+	frame.SCMGroup = config.anchorGroup or 1
 	frame.SCMGlobal = isGlobal and true or nil
 	frame.SCMCustom = true
 
@@ -233,9 +235,19 @@ function CustomIcons.UpdateCustomIconFrameState(frame, config)
 	end
 end
 
-local function ApplyGlobalSettings(frame)
-	if not InCombatLockdown() then
-		RegisterAttributeDriver(frame, "state-visibility", SCM:GetVisibilityConditions(SCM.db.profile.options))
+local function ApplyVisibilityDriver(frame)
+	if InCombatLockdown() then
+		pendingVisibilityDrivers[frame] = true
+		return
+	end
+
+	pendingVisibilityDrivers[frame] = nil
+	RegisterAttributeDriver(frame, "state-visibility", SCM:GetVisibilityConditions(SCM.db.profile.options))
+end
+
+function CustomIcons.ApplyPendingVisibilityDrivers()
+	for frame in pairs(pendingVisibilityDrivers) do
+		ApplyVisibilityDriver(frame)
 	end
 end
 
@@ -266,28 +278,27 @@ function CustomIcons.ReleaseAllIcons()
 	end
 end
 
-local function CreateCustomIcon(id, config, isGlobal, skipExisting)
-	local customFrames = CustomIcons.GetCustomIconFrames(config)
-	if customFrames then
-		if skipExisting and customFrames[id] and not customFrames[id].SCMReleased then
-			local frame = customFrames[id]
-			if frame.SCMIconType == "item" then
-				frame.SCMSpellID = select(2, C_Item.GetItemSpell(frame.SCMItemID))
-				config.spellID = frame.SCMSpellID
-				CustomIcons.UpdateCustomIconFrameState(frame, config)
-			end
-			return
-		end
+local function ApplyCustomIconConfig(customFrames, id, config, isGlobal)
+	if not customFrames then
+		return
+	end
 
-		if CustomIcons.ShouldCreateCustomIcon(config) and LoadConditions.ShouldLoad(config) then
-			local frame = AcquireCustomIconFrame(customFrames, id)
-			ConfigureCustomIconFrame(frame, id, config, config.anchorGroup or 1, isGlobal)
-			CustomIcons.UpdateCustomIconFrameState(frame, config)
-			ApplyGlobalSettings(frame)
-			Icons.SetChildVisibilityState(frame, frame.SCMIconType == "empty", true)
-		elseif customFrames[id] then
-			ReleaseCustomIconFrame(customFrames[id])
-		end
+	if not LoadConditions.ShouldLoad(config) or not CustomIcons.ShouldCreateCustomIcon(config) then
+		ReleaseCustomIconFrame(customFrames[id])
+		return
+	end
+
+	local frame = AcquireCustomIconFrame(customFrames, id)
+	ConfigureCustomIconFrame(frame, id, config, isGlobal)
+	CustomIcons.UpdateCustomIconFrameState(frame, config)
+	ApplyVisibilityDriver(frame)
+	Icons.SetChildVisibilityState(frame, frame.SCMIconType == "empty", true)
+end
+
+function CustomIcons.CreateMissingIcon(id, config, isGlobal)
+	local frames = CustomIcons.GetCustomIconFrames(config)
+	if frames and not frames[id] then
+		ApplyCustomIconConfig(frames, id, config, isGlobal)
 	end
 end
 
@@ -298,9 +309,7 @@ function CustomIcons.CreateSpellIcon(spellID)
 	end
 
 	for _, entry in ipairs(entries) do
-		if entry.config then
-			CreateCustomIcon(entry.id, entry.config, entry.isGlobal, true)
-		end
+		CustomIcons.CreateMissingIcon(entry.id, entry.config, entry.isGlobal)
 	end
 end
 
@@ -308,8 +317,15 @@ function CustomIcons.CreateItemIcon(itemID)
 	local entries = Cache.cachedCustomItemEntriesByItemID[itemID]
 	if entries then
 		for _, entry in ipairs(entries) do
-			if entry.config then
-				CreateCustomIcon(entry.id, entry.config, entry.isGlobal, true)
+			local config = entry.config
+			local frames = CustomIcons.GetCustomIconFrames(config)
+			local frame = frames and frames[entry.id]
+			if not frame then
+				ApplyCustomIconConfig(frames, entry.id, config, entry.isGlobal)
+			elseif frame.SCMIconType == "item" then
+				frame.SCMSpellID = select(2, C_Item.GetItemSpell(frame.SCMItemID))
+				config.spellID = frame.SCMSpellID
+				CustomIcons.UpdateCustomIconFrameState(frame, config)
 			end
 		end
 	end
@@ -321,8 +337,8 @@ function CustomIcons.CreateItemIcon(itemID)
 
 	for _, entry in ipairs(entries) do
 		local config = entry.config
-		if config and config.slotID and GetInventoryItemID("player", config.slotID) == itemID then
-			CreateCustomIcon(entry.id, config, entry.isGlobal, true)
+		if config.slotID and GetInventoryItemID("player", config.slotID) == itemID then
+			CustomIcons.CreateMissingIcon(entry.id, config, entry.isGlobal)
 		end
 	end
 end
@@ -330,7 +346,7 @@ end
 function CustomIcons.CreateIcons(customConfig, isGlobal, iconType)
 	for id, config in pairs(customConfig) do
 		if not iconType or GetIconType(config) == iconType then
-			CreateCustomIcon(id, config, isGlobal)
+			ApplyCustomIconConfig(CustomIcons.GetCustomIconFrames(config), id, config, isGlobal)
 		end
 	end
 end

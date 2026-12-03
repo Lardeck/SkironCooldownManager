@@ -5,12 +5,41 @@ local Icons = SCM.Icons
 local Utils = SCM.Utils
 local GetSpellConfigByCooldownID = Utils.GetSpellConfigByCooldownID
 
-function Icons.GetOrCacheChildren(viewer)
-	if not Cache.cachedViewerChildren[viewer] or (viewer:GetNumChildren() ~= #Cache.cachedViewerChildren[viewer]) then
-		Cache.cachedViewerChildren[viewer] = { viewer:GetChildren() }
+local function IncludeChangedGroup(groups, group)
+	if not group then
+		return
 	end
 
-	return Cache.cachedViewerChildren[viewer]
+	local state = Cache.cachedAnchorStates[group]
+	if state then
+		state.layoutSignature = nil
+	end
+	groups[group] = true
+end
+
+local function RefreshViewerChildren(viewer, scopedGroups)
+	local previousChildren = Cache.cachedViewerChildren[viewer]
+	if previousChildren and not viewer.SCMChildrenDirty and viewer:GetNumChildren() == #previousChildren then
+		return previousChildren
+	end
+
+	local children = { viewer:GetChildren() }
+	Cache.cachedViewerChildren[viewer] = children
+	viewer.SCMChildrenDirty = nil
+
+	if previousChildren and scopedGroups then
+		for index, child in ipairs(previousChildren) do
+			if child ~= children[index] then
+				IncludeChangedGroup(scopedGroups, child.SCMGroup)
+			end
+		end
+	end
+
+	return children
+end
+
+function Icons.GetOrCacheChildren(viewer)
+	return RefreshViewerChildren(viewer)
 end
 
 --TODO: Yep, this requires a rework
@@ -37,7 +66,7 @@ end
 
 function Icons.IsViewerLayoutDirty(viewer)
 	local children = Cache.cachedViewerChildren[viewer]
-	if not children or viewer:GetNumChildren() ~= #children then
+	if not children or viewer.SCMChildrenDirty or viewer:GetNumChildren() ~= #children then
 		return true
 	end
 
@@ -60,18 +89,19 @@ function Icons.IsViewerLayoutDirty(viewer)
 	end
 end
 
-function Icons.CollectScopedAnchorGroups(updateScope, config, viewerUpdateMapping)
+function Icons.CollectScopedAnchorGroups(updateScope, config, viewerUpdateMapping, targetGroups)
 	if updateScope == "all" then
 		return
 	end
 
 	local viewerData = viewerUpdateMapping[updateScope]
-	local targetGroups = viewerData and Cache.cachedScopedAnchorGroups[updateScope]
-	if not targetGroups then
+	if not viewerData then
 		return
 	end
-
-	wipe(targetGroups)
+	if not targetGroups then
+		targetGroups = Cache.cachedScopedAnchorGroups[updateScope]
+		wipe(targetGroups)
+	end
 
 	local viewer = _G[viewerData.frameName]
 	local spellConfig = config and config.spellConfig
@@ -85,7 +115,7 @@ function Icons.CollectScopedAnchorGroups(updateScope, config, viewerUpdateMappin
 		return targetGroups
 	end
 
-	for _, child in ipairs(Icons.GetOrCacheChildren(viewer)) do
+	for _, child in ipairs(RefreshViewerChildren(viewer, targetGroups)) do
 		if child.GetCooldownID then
 			local cooldownID = child:GetCooldownID()
 			local _, childData = GetSpellConfigByCooldownID(SCM.spellConfig, cooldownID)
@@ -104,7 +134,7 @@ function Icons.ExpandScopedAnchorGroups(viewer, viewerData, scopedAnchorGroups)
 		return
 	end
 
-	local children = Icons.GetOrCacheChildren(viewer)
+	local children = RefreshViewerChildren(viewer, scopedAnchorGroups)
 	local categoryIndex = SCM.Constants.CDM.COOLDOWN_VIEWER_NAME_TO_INDEX[viewer:GetName()]
 	local defaultConfig = SCM.defaultCooldownViewerConfig
 	local defaultCooldownIDs = defaultConfig and defaultConfig.cooldownIDs
@@ -120,18 +150,12 @@ function Icons.ExpandScopedAnchorGroups(viewer, viewerData, scopedAnchorGroups)
 			local _, childData = GetSpellConfigByCooldownID(SCM.spellConfig, cooldownID)
 
 			if not (cooldownID and childData) then
-				if oldGroup then
-					Cache.cachedAnchorStates[oldGroup].layoutSignature = nil
-					scopedAnchorGroups[oldGroup] = true
-				end
+				IncludeChangedGroup(scopedAnchorGroups, oldGroup)
 			else
 				local group = Icons.GetConfiguredGroupForCategory(childData, categoryIndex)
-				local groupConfig = childData.anchorGroup[group]
+				local groupConfig = childData.anchorGroup and childData.anchorGroup[group]
 				if not (group and groupConfig) then
-					if oldGroup then
-						Cache.cachedAnchorStates[oldGroup].layoutSignature = nil
-						scopedAnchorGroups[oldGroup] = true
-					end
+					IncludeChangedGroup(scopedAnchorGroups, oldGroup)
 				elseif oldCooldownID ~= cooldownID or oldGroup ~= group then
 					SCM.States.Reset(child)
 					if child.Icon.SCMDesaturated ~= nil then
@@ -140,15 +164,8 @@ function Icons.ExpandScopedAnchorGroups(viewer, viewerData, scopedAnchorGroups)
 
 					child.SCMCooldownID = nil
 
-					if oldGroup then
-						Cache.cachedAnchorStates[oldGroup].layoutSignature = nil
-						scopedAnchorGroups[oldGroup] = true
-					end
-					local state = Cache.cachedAnchorStates[group]
-					if state then
-						state.layoutSignature = nil
-					end
-					scopedAnchorGroups[group] = true
+					IncludeChangedGroup(scopedAnchorGroups, oldGroup)
+					IncludeChangedGroup(scopedAnchorGroups, group)
 				end
 			end
 		end

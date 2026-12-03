@@ -91,69 +91,79 @@ local function GetCooldownFontString(cooldownFrame)
 	return cooldownFontString
 end
 
-local function ApplyCooldownFont(cooldownFrame, options)
-	options = options or SCM.db.profile.options
-	local cooldownFontString = GetCooldownFontString(cooldownFrame)
+local function SetCooldownFont(text, font, size, outline)
+	text.SCMApplyingCooldownFont = true
+	local applied = text:SetFont(font, size, outline)
+	text.SCMApplyingCooldownFont = nil
+	return applied
+end
 
-	if options.changeCooldownFont then
-		if cooldownFontString and cooldownFontString.SetFont then
-			if not cooldownFontString.SCMOriginalCooldownFont then
-				cooldownFontString.SCMOriginalCooldownFont = { cooldownFontString:GetFont() }
-			end
+local function RestoreOriginalCooldownFont(text)
+	local originalFont = text.SCMOriginalCooldownFont
+	if SetCooldownFont(text, originalFont[1], originalFont[2], originalFont[3]) then
+		text.SCMOriginalCooldownFont = nil
+	end
+	if text.SCMCountdownStyle then
+		text.SCMCountdownStyle.font = nil
+	end
+end
 
-			local parent = cooldownFrame.SCMParent or cooldownFrame:GetParent()
-			if parent and parent.SCMWidth and parent.SCMHeight then
-				local iconSize = min(parent.SCMWidth, parent.SCMHeight)
-				local childConfig = parent.SCMConfig
-				local config = parent.SCMRowConfig
-
-				if childConfig and childConfig.cooldownOverrideGlobal then
-					config = childConfig
-				end
-
-				local fontPath = LSM:Fetch("font", config and config.cooldownFont or options.cooldownFont)
-				local percentageFontSize = config and config.cooldownFontSize or options.cooldownFontSize
-				local fontSize
-				if (config and config == parent.SCMRowConfig and config.cooldownFontSize) or percentageFontSize > 1 then
-					fontSize = percentageFontSize
-				else
-					fontSize = max(1, floor(iconSize * percentageFontSize + 0.5))
-				end
-
-				local fontOutline = options.cooldownFontOutline or "OUTLINE"
-				if config and config.cooldownFontOutline then
-					fontOutline = config.cooldownFontOutline
-				end
-
-				cooldownFontString.SCMApplyingCooldownFont = true
-				cooldownFontString:SetFont(fontPath, fontSize, fontOutline)
-				cooldownFontString.SCMApplyingCooldownFont = nil
-				cooldownFontString:SetShadowColor(0, 0, 0, 0)
-				cooldownFontString:SetShadowOffset(0, 0)
-				cooldownFontString:ClearAllPoints()
-
-				local point = "CENTER"
-				local relativePoint = "CENTER"
-				local xOffset = options.cooldownXOffset
-				local yOffset = options.cooldownYOffset
-
-				if config then
-					point = config.cooldownTextPoint or point
-					relativePoint = config.cooldownTextRelativePoint or relativePoint
-					xOffset = config.cooldownTextXOffset or xOffset
-					yOffset = config.cooldownTextYOffset or yOffset
-				end
-
-				cooldownFontString:SetPoint(point, parent, relativePoint, xOffset, yOffset)
-			end
-		end
-	elseif cooldownFontString and cooldownFontString.SCMOriginalCooldownFont then
-		cooldownFontString.SCMApplyingCooldownFont = true
-		cooldownFontString:SetFont(unpack(cooldownFontString.SCMOriginalCooldownFont))
-		cooldownFontString.SCMApplyingCooldownFont = nil
+local function ApplyCustomCountdownText(text, parent, options)
+	local style = text.SCMCountdownStyle
+	if not style then
+		style = {}
+		text.SCMCountdownStyle = style
+	end
+	if not text.SCMOriginalCooldownFont then
+		text.SCMOriginalCooldownFont = { text:GetFont() }
 	end
 
+	local useChildOverride = parent.SCMConfig and parent.SCMConfig.cooldownOverrideGlobal
+	local config = useChildOverride and parent.SCMConfig or parent.SCMRowConfig
+	local font = LSM:Fetch("font", config and config.cooldownFont or options.cooldownFont)
+	local size = config and config.cooldownFontSize or options.cooldownFontSize
+	local isPercentageSize = size <= 1 and (useChildOverride or not (config and config.cooldownFontSize))
+	if isPercentageSize then
+		size = max(1, floor(min(parent.SCMWidth, parent.SCMHeight) * size + 0.5))
+	end
+
+	local outline = config and config.cooldownFontOutline or options.cooldownFontOutline or "OUTLINE"
+	if style.font ~= font or style.size ~= size or style.outline ~= outline then
+		local applied = SetCooldownFont(text, font, size, outline)
+		text:SetShadowColor(0, 0, 0, 0)
+		text:SetShadowOffset(0, 0)
+		style.font = font
+		style.size = applied and size or nil
+		style.outline = outline
+	end
+
+	local point = config and config.cooldownTextPoint or "CENTER"
+	local relativePoint = config and config.cooldownTextRelativePoint or "CENTER"
+	local x = config and config.cooldownTextXOffset or options.cooldownXOffset
+	local y = config and config.cooldownTextYOffset or options.cooldownYOffset
+	if style.point ~= point or style.relativePoint ~= relativePoint or style.x ~= x or style.y ~= y then
+		text:ClearAllPoints()
+		text:SetPoint(point, parent, relativePoint, x, y)
+		style.point = point
+		style.relativePoint = relativePoint
+		style.x = x
+		style.y = y
+	end
+end
+
+local function ApplyCooldownFont(cooldownFrame, options)
+	options = options or SCM.db.profile.options
+	local text = GetCooldownFontString(cooldownFrame)
 	local parent = cooldownFrame.SCMParent or cooldownFrame:GetParent()
+
+	if options.changeCooldownFont then
+		if text and parent and parent.SCMWidth and parent.SCMHeight then
+			ApplyCustomCountdownText(text, parent, options)
+		end
+	elseif text and text.SCMOriginalCooldownFont then
+		RestoreOriginalCooldownFont(text)
+	end
+
 	if parent and parent.SCMConfig then
 		cooldownFrame:SetHideCountdownNumbers(parent.SCMConfig.hideCountdownNumbers)
 	end
@@ -171,6 +181,9 @@ local function SetupCooldownFontHook(cooldownFrame)
 			return
 		end
 
+		if self.SCMCountdownStyle then
+			self.SCMCountdownStyle.font = nil
+		end
 		ApplyCooldownFont(cooldownFrame)
 	end)
 end

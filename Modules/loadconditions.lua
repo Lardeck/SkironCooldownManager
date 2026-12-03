@@ -19,38 +19,35 @@ function LoadConditions.GetDefaultLoadRaces()
 end
 
 local function MatchesLoadFilter(loadFilter, value)
-	if loadFilter then
-		if not next(loadFilter) then
-			return false
-		end
+	return not loadFilter or loadFilter[value]
+end
 
-		return loadFilter[value]
+local function MatchesCharacter(config)
+	if config.useLoadRole and not MatchesLoadFilter(config.loadRoles, SCM.currentRole) then
+		return false
 	end
-
+	if config.useLoadClass and not MatchesLoadFilter(config.loadClasses, SCM.currentClass) then
+		return false
+	end
+	if config.useLoadRace and not MatchesLoadFilter(config.loadRaces, SCM.currentRace) then
+		return false
+	end
 	return true
 end
 
 function LoadConditions.ShouldLoad(config)
-	if config.useLoadRole and not MatchesLoadFilter(config.loadRoles, SCM.currentRole) then
+	if not MatchesCharacter(config) then
 		return false
 	end
 
-	if config.useLoadClass and not MatchesLoadFilter(config.loadClasses, SCM.currentClass) then
-		return false
+	local spellID = config.spellKnownSpellID
+	if config.useSpellKnown == false or not spellID then
+		return true
 	end
 
-	if config.useLoadRace and not MatchesLoadFilter(config.loadRaces, SCM.currentRace) then
-		return false
+	local isSpellKnown = C_SpellBook.IsSpellKnown(spellID)
+	if config.useSpellKnown then
+		return isSpellKnown
 	end
-
-	if config.useSpellKnown or config.useSpellKnown == nil then
-		if not config.spellKnownSpellID or type(config.spellKnownSpellID) ~= "number" then
-			return true
-		end
-
-		local isSpellKnown = C_SpellBook.IsSpellKnown(config.spellKnownSpellID)
-		return (config.useSpellKnown and isSpellKnown) or (config.useSpellKnown == nil and not isSpellKnown)
-	end
-
-	return true
+	return not isSpellKnown
 end

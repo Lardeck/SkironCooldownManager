@@ -66,17 +66,15 @@ function SCM:AddBuffBarAnchor(anchorTabsTbl)
 	return nextIndex
 end
 
-local function RemoveDeletedAnchorCustomConfig(configTable, anchorIndex)
-	if type(configTable) ~= "table" then
-		return
-	end
-
-	for id, config in pairs(configTable) do
-		if config.anchorGroup == anchorIndex then
-			SCM.CustomIcons.ReleaseIcon(id, config)
-			configTable[id] = nil
-		elseif config.anchorGroup and config.anchorGroup > anchorIndex then
-			config.anchorGroup = config.anchorGroup - 1
+local function RemoveCustomIconAnchor(customConfig, anchorIndex)
+	for _, configs in pairs(customConfig) do
+		for id, config in pairs(configs) do
+			if config.anchorGroup == anchorIndex then
+				SCM.CustomIcons.ReleaseIcon(id, config)
+				configs[id] = nil
+			elseif config.anchorGroup and config.anchorGroup > anchorIndex then
+				config.anchorGroup = config.anchorGroup - 1
+			end
 		end
 	end
 end
@@ -89,14 +87,7 @@ function SCM:RemoveGlobalAnchor(anchorIndex, anchorTabsTbl)
 	local globalAnchorIndex = ToGlobalGroup(#anchorTabsTbl)
 	self.anchorFrames[globalAnchorIndex]:Hide()
 
-	for _, globalConfig in pairs({
-		self.db.profile.globalCustomConfig.spellConfig,
-		self.db.profile.globalCustomConfig.itemConfig,
-		self.db.profile.globalCustomConfig.slotConfig,
-		self.db.profile.globalCustomConfig.timerConfig,
-	}) do
-		RemoveDeletedAnchorCustomConfig(globalConfig, anchorIndex)
-	end
+	RemoveCustomIconAnchor(self.globalCustomConfig, anchorIndex)
 
 	for i = #anchorTabsTbl, 1, -1 do
 		if anchorTabsTbl[i].value == anchorIndex then
@@ -114,6 +105,7 @@ function SCM:RemoveGlobalAnchor(anchorIndex, anchorTabsTbl)
 		tab.text = anchorLabel
 	end
 
+	self:CreateAllCustomIcons()
 	self:InvalidateAnchorLinks()
 	SCM:ApplyAllCDManagerConfigs()
 end
@@ -247,15 +239,9 @@ function SCM:RemoveAnchor(anchorIndex, anchorTabsTbl)
 		end
 	end
 
-	for _, customConfig in pairs({
-		self.customConfig.spellConfig,
-		self.customConfig.itemConfig,
-		self.customConfig.slotConfig,
-		self.customConfig.timerConfig,
-	}) do
-		RemoveDeletedAnchorCustomConfig(customConfig, anchorIndex)
-	end
+	RemoveCustomIconAnchor(self.customConfig, anchorIndex)
 
+	self:CreateAllCustomIcons()
 	self:InvalidateAnchorLinks()
 	SCM:ApplyAllCDManagerConfigs()
 
