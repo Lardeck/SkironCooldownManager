@@ -10,7 +10,7 @@ local ToGlobalGroup = Utils.ToGlobalGroup
 local ToBuffBarGroup = Utils.ToBuffBarGroup
 local UPDATE_SCOPE = SCM.CDM.UPDATE_SCOPE
 local activeSwipeConfig = SCM.Defaults.ActiveSwipeCooldownIDs
-local activeSwipeSpells = activeSwipeConfig.version == select(4, GetBuildInfo()) and SCM.DefaultDB.profile.options.debuffs
+local activeSwipeSpells = activeSwipeConfig.projectID == WOW_PROJECT_ID and SCM.DefaultDB.profile.options.debuffs
 
 StaticPopupDialogs["SCM_FORCE_RELOAD_POPUP"] = {
 	text = "%s",
@@ -461,7 +461,7 @@ function SCM.ForceEnableDisabledCooldowns()
 end
 
 SLASH_SCM1 = "/scm"
-local function HandleMessage(msg, editBox)
+local function HandleMessage(msg)
 	if msg == "debug" then
 		local options = SCM.db.profile.options
 		options.debug = not options.debug

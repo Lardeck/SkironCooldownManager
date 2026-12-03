@@ -174,7 +174,7 @@ end
 local function GetDebuffsByClass(debuffOptions)
 	local debuffsByClass = {}
 	local config = SCM.Defaults.ActiveSwipeCooldownIDs
-	if config.version ~= SCM.build then
+	if config.projectID ~= WOW_PROJECT_ID then
 		return debuffsByClass
 	end
 	local spellIDs = config.spellIDs

@@ -1,7 +1,7 @@
 local SCM = select(2, ...)
 
 SCM.Defaults.ActiveSwipeCooldownIDs = {
-	version = 16001,
+	projectID = WOW_PROJECT_CAMELOT,
 	spellIDs = { [315496] = 5171, [470411] = 8050 },
 	cooldownIDs = {
 		[199443] = 770,

@@ -617,7 +617,7 @@ SCM.DefaultClassConfig = {
 }
 
 SCM.Defaults.ActiveSwipeCooldownIDs = {
-	version = 120105,
+	projectID = WOW_PROJECT_MAINLINE,
 	cooldownIDs = {
 		[88334] = 8921,
 		[90218] = 8921,
