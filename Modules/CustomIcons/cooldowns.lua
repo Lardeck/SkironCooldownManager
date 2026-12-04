@@ -56,7 +56,7 @@ function Cooldowns.OnCustomIconCooldownDone(self)
 end
 
 local function UpdateCustomIconGCD(frame, config, isOnCooldown)
-	if not isOnCooldown and not frame.Cooldown:IsShown() and config.showGCD then
+	if config.showGCD and not isOnCooldown then
 		local globalCooldown = C_Spell.GetSpellCooldown(61304)
 		if globalCooldown and globalCooldown.isActive then
 			if frame.SCMGCDStartTime ~= globalCooldown.startTime or frame.SCMGCDDuration ~= globalCooldown.duration then
@@ -69,9 +69,8 @@ local function UpdateCustomIconGCD(frame, config, isOnCooldown)
 			return
 		end
 	end
-	if frame.GCDCooldown:IsShown() then
-		frame.GCDCooldown:Hide()
-	end
+
+	frame.GCDCooldown:Hide()
 	frame.SCMGCDStartTime = nil
 	frame.SCMGCDDuration = nil
 end
