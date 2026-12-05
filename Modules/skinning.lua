@@ -320,8 +320,15 @@ local function ApplyCooldownStyle(child, options, childConfig)
 			child.CooldownFlash:SetAlpha(0)
 		end
 
-		cooldownFrame:SetFrameStrata(child:GetFrameStrata())
-		cooldownFrame:SetFrameLevel(child:GetFrameLevel() + (options.cooldownFrameLevel or 1))
+		local strata = child:GetFrameStrata()
+		local level = child:GetFrameLevel() + (options.cooldownFrameLevel or 1)
+		cooldownFrame:SetFrameStrata(strata)
+		cooldownFrame:SetFrameLevel(level)
+		if child.GCDCooldown then
+			child.GCDCooldown:SetFrameStrata(strata)
+			child.GCDCooldown:SetFrameLevel(level)
+			child.GCDCooldown:SetSwipeTexture("Interface\\Buttons\\WHITE8x8", 0, 0, 0, 0.7)
+		end
 		cooldownFrame:SetSwipeTexture("Interface\\Buttons\\WHITE8x8")
 		cooldownFrame.SCMParent = child
 		ApplyCooldownPoints(cooldownFrame, child, options, childConfig)
