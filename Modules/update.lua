@@ -1,6 +1,7 @@
 local SCM = select(2, ...)
 
 local CDM = SCM.CDM
+local Cooldowns = SCM.Cooldowns
 local UPDATE_SCOPE = CDM.UPDATE_SCOPE
 local OrderCDManagerSpells = CDM.OrderSpells
 local Utils = SCM.Utils
@@ -84,14 +85,14 @@ local function ApplyScopedGroups(scopedGroups, updateScope)
 	end
 end
 
-function SCM:UpdateCustomCooldowns(pendingSpellIDs)
-	if not self.currentConfig or C_CVar.GetCVar("cooldownViewerEnabled") ~= "1" then
+function Cooldowns.UpdateCustomCooldowns(pendingSpellIDs)
+	if not SCM.currentConfig or C_CVar.GetCVar("cooldownViewerEnabled") ~= "1" then
 		return
 	end
 
-	local scopedGroups = self:AcquireScopedGroupCache()
+	local scopedGroups = SCM:AcquireScopedGroupCache()
 	for spellID in pairs(pendingSpellIDs) do
-		local entries = self.Cache.cachedCustomSpellEntriesBySpellID[spellID]
+		local entries = SCM.Cache.cachedCustomSpellEntriesBySpellID[spellID]
 		if entries then
 			for _, entry in ipairs(entries) do
 				local config = entry.config
@@ -104,13 +105,13 @@ function SCM:UpdateCustomCooldowns(pendingSpellIDs)
 	end
 
 	-- Shared item cooldowns can affect icons with different use spells and categories.
-	self.Cooldowns.UpdateItemCooldowns(scopedGroups)
+	Cooldowns.UpdateItemCooldowns(scopedGroups)
 	if next(pendingSpellIDs) then
-		self.Cooldowns.UpdateSpellGCD(scopedGroups)
+		Cooldowns.UpdateSpellGCD(scopedGroups)
 	end
 
 	ApplyScopedGroups(scopedGroups)
-	self:ReleaseScopedGroupCache(scopedGroups)
+	SCM:ReleaseScopedGroupCache(scopedGroups)
 end
 
 function SCM:ApplyAnchorGroupCustomConfig(customConfig)

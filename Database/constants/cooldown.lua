@@ -1,6 +1,7 @@
 local SCM = select(2, ...)
 
 SCM.Constants.COOLDOWN = {
+	GCD_SPELL_ID = SCM.isForever and 29515 or 61304,
 	FORMATTER = {
 		DISPLAY_STYLE = {
 			{

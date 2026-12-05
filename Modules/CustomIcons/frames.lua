@@ -54,8 +54,6 @@ local function ResetCustomIconFrame(_, frame)
 	frame.isOnGCD = nil
 	frame.spellOutOfRange = nil
 	frame.SCMCooldownExpirationTime = nil
-	frame.SCMGCDStartTime = nil
-	frame.SCMGCDDuration = nil
 
 	frame:EnableMouse(false)
 	frame:SetAlpha(1)
@@ -75,8 +73,6 @@ local function ResetCustomIconFrame(_, frame)
 	frame.Cooldown:Clear()
 	frame.Cooldown:SetReverse(false)
 	frame.GCDCooldown:Clear()
-	frame.GCDCooldown:Hide()
-	frame.GCDCooldown:SetReverse(true)
 	frame.ChargeCount.Current:SetText("")
 	frame.ChargeCount.Current:Hide()
 end
@@ -126,7 +122,6 @@ local function AcquireCustomIconFrame(customFrames, id)
 
 	if not frame.SCMCustomIconInitialized then
 		frame.Cooldown:SetScript("OnCooldownDone", Cooldowns.OnCustomIconCooldownDone)
-		frame.GCDCooldown:SetScript("OnCooldownDone", Cooldowns.OnCustomIconGCDDone)
 		frame.Cooldown:SetCountdownFont("GameFontHighlightHugeOutline")
 		frame.Icon:SetTexelSnappingBias(0)
 		frame.Icon:SetSnapToPixelGrid(false)

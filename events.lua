@@ -126,26 +126,26 @@ function SCM:UNIT_SPELLCAST_SUCCEEDED(_, _, spellID)
 	SCM:ApplySuccessfulCastBySpellID(spellID)
 end
 
-local isSpellCooldownUpdateThrottled = false
+local cooldownUpdateQueued = false
 local isAllSpellCooldownsPending = false
 local pendingSpellCooldownIDs = {}
 
-local function OnSpellCooldownUpdateThrottleTick()
-	isSpellCooldownUpdateThrottled = false
+local function ApplyPendingCooldownUpdates()
+	cooldownUpdateQueued = false
 
 	local pendingSpellIDs = isAllSpellCooldownsPending and SCM.Cache.cachedCustomSpellEntriesBySpellID or pendingSpellCooldownIDs
 	isAllSpellCooldownsPending = false
-	SCM:UpdateCustomCooldowns(pendingSpellIDs)
+	SCM.Cooldowns.UpdateCustomCooldowns(pendingSpellIDs)
 	wipe(pendingSpellCooldownIDs)
 end
 
 local function QueueCooldownUpdate()
-	if isSpellCooldownUpdateThrottled then
+	if cooldownUpdateQueued then
 		return
 	end
 
-	isSpellCooldownUpdateThrottled = true
-	C_Timer.After(0.1, OnSpellCooldownUpdateThrottleTick)
+	cooldownUpdateQueued = true
+	C_Timer.After(0, ApplyPendingCooldownUpdates)
 end
 
 function SCM:SPELL_UPDATE_COOLDOWN(spellID, baseSpellID)

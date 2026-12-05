@@ -1,6 +1,7 @@
 local SCM = select(2, ...)
 
 local Cooldowns = SCM.Cooldowns
+local GCD_SPELL_ID = SCM.Constants.COOLDOWN.GCD_SPELL_ID
 
 Cooldowns.Formatter = SCM.Formatter.CreateFormatter()
 
@@ -26,7 +27,34 @@ function Cooldowns.SetupCooldownHook(cooldownFrame, callback)
 	cooldownFrame.SCMCooldownHook = true
 end
 
+function Cooldowns.GetSpellCooldownDuration(spellID)
+	local cooldown = C_Spell.GetSpellCooldown(spellID)
+	if not cooldown then
+		return
+	end
+
+	if not cooldown.isActive or cooldown.isOnGCD then
+		return nil, nil, cooldown.isOnGCD
+	end
+
+	local duration = C_Spell.GetSpellCooldownDuration(spellID, true)
+	if duration then
+		return duration, duration:IsZero(), cooldown.isOnGCD
+	end
+end
+
+function Cooldowns.IsGlobalCooldownActive()
+	local cooldown = C_Spell.GetSpellCooldown(GCD_SPELL_ID)
+	return cooldown and cooldown.isActive
+end
+
 function Cooldowns.IsGlobalCooldown(startTime, duration)
-	local globalCooldown = C_Spell.GetSpellCooldown(61304)
-	return globalCooldown and globalCooldown.isActive and startTime == globalCooldown.startTime and duration == globalCooldown.duration
+	local globalCooldown = C_Spell.GetSpellCooldown(GCD_SPELL_ID)
+	if not globalCooldown or not globalCooldown.isActive then
+		return false
+	end
+	if issecretvalue(globalCooldown.startTime) or issecretvalue(globalCooldown.duration) or issecretvalue(startTime) or issecretvalue(duration) then
+		return false
+	end
+	return startTime == globalCooldown.startTime and duration == globalCooldown.duration
 end

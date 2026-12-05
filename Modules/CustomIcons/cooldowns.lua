@@ -3,6 +3,7 @@ local SCM = select(2, ...)
 local CustomIcons = SCM.CustomIcons
 local LoadConditions = SCM.LoadConditions
 local Cooldowns = SCM.Cooldowns
+local GCD_SPELL_ID = SCM.Constants.COOLDOWN.GCD_SPELL_ID
 local Icons = SCM.Icons
 local States = SCM.States
 local Utils = SCM.Utils
@@ -57,7 +58,7 @@ local function ResetRetrySpellCooldowns()
 		readySpellIDs[spellID] = true
 	end
 
-	SCM:UpdateCustomCooldowns(readySpellIDs)
+	Cooldowns.UpdateCustomCooldowns(readySpellIDs)
 	wipe(readySpellIDs)
 	wipe(retrySpellIDs)
 end
@@ -70,8 +71,7 @@ local function OnWatchedSpellCooldownDone(self)
 
 	UnwatchSpellCooldown(spellID)
 
-	local spellCooldown = C_Spell.GetSpellCooldown(spellID)
-	if spellCooldown and spellCooldown.isActive and not spellCooldown.isOnGCD then
+	if Cooldowns.GetSpellCooldownDuration(spellID) then
 		retrySpellIDs[spellID] = true
 		if not isRetryScheduled then
 			isRetryScheduled = true
@@ -81,7 +81,7 @@ local function OnWatchedSpellCooldownDone(self)
 	end
 
 	readySpellIDs[spellID] = true
-	SCM:UpdateCustomCooldowns(readySpellIDs)
+	Cooldowns.UpdateCustomCooldowns(readySpellIDs)
 	wipe(readySpellIDs)
 end
 
@@ -114,17 +114,6 @@ local function WatchSpellCooldown(spellID, durationObject)
 	watcher:Show()
 	watcher:Clear()
 	watcher:SetCooldownFromDurationObject(durationObject)
-end
-
-function Cooldowns.OnCustomIconGCDDone(self)
-	local parent = self.SCMParent or self:GetParent()
-	if not parent or parent.SCMReleased or not parent.SCMConfig then
-		return
-	end
-
-	parent.SCMGCDStartTime = nil
-	parent.SCMGCDDuration = nil
-	self:Hide()
 end
 
 function Cooldowns.OnCustomIconCooldownDone(self)
@@ -161,24 +150,20 @@ function Cooldowns.OnCustomIconCooldownDone(self)
 	end
 end
 
-local function UpdateCustomIconGCD(frame, config, isOnCooldown)
-	if config.showGCD and not isOnCooldown then
-		local globalCooldown = C_Spell.GetSpellCooldown(61304)
-		if globalCooldown and globalCooldown.isActive then
-			if frame.SCMGCDStartTime ~= globalCooldown.startTime or frame.SCMGCDDuration ~= globalCooldown.duration then
-				frame.SCMGCDStartTime = globalCooldown.startTime
-				frame.SCMGCDDuration = globalCooldown.duration
-				frame.GCDCooldown:Show()
-				frame.GCDCooldown:SetReverse(false)
-				frame.GCDCooldown:SetCooldown(globalCooldown.startTime, globalCooldown.duration)
-			end
-			return
-		end
-	end
+local function UpdateCustomIconGCD(frame, config, isOnGCD)
+	if isOnGCD and config.showGCD then
+		frame.GCDCooldown:Show()
 
-	frame.GCDCooldown:Hide()
-	frame.SCMGCDStartTime = nil
-	frame.SCMGCDDuration = nil
+		local duration = C_Spell.GetSpellCooldownDuration(GCD_SPELL_ID)
+		if duration then
+			frame.GCDCooldown:SetCooldownFromDurationObject(duration)
+		else
+			frame.GCDCooldown:SetCooldownDuration(1.5)
+		end
+	else
+		frame.GCDCooldown:Clear()
+		frame.GCDCooldown:Hide()
+	end
 end
 
 function Cooldowns.UpdateCustomIconCooldown(frame, iconType, config)
@@ -191,7 +176,7 @@ function Cooldowns.UpdateCustomIconCooldown(frame, iconType, config)
 		if not States.HasEffectRules(config, "desaturate") then
 			frame.Icon:SetDesaturated(false)
 		end
-		UpdateCustomIconGCD(frame, config, true)
+		UpdateCustomIconGCD(frame, config, false)
 		return true
 	end
 
@@ -199,16 +184,15 @@ function Cooldowns.UpdateCustomIconCooldown(frame, iconType, config)
 		local isOnCooldown = false
 		local isChargeCooldown = false
 		local spellID = config.spellID
-		local spellCooldown = C_Spell.GetSpellCooldown(spellID)
-		if spellCooldown and spellCooldown.isActive and not spellCooldown.isOnGCD then
-			local durationObject = C_Spell.GetSpellCooldownDuration(spellID, true)
+		local durationObject, isZero, isOnGCD = Cooldowns.GetSpellCooldownDuration(spellID)
+		if durationObject then
 			WatchSpellCooldown(spellID, durationObject)
 
 			frame.Cooldown:Clear()
 			frame.Cooldown:SetCooldownFromDurationObject(durationObject)
 			if not States.HasEffectRules(config, "desaturate") then
 				frame.Icon:SetDesaturated(true)
-				frame.Icon:SetDesaturation(C_CurveUtil.EvaluateColorValueFromBoolean(durationObject:IsZero(), 0, 1))
+				frame.Icon:SetDesaturation(C_CurveUtil.EvaluateColorValueFromBoolean(isZero, 0, 1))
 			end
 			isOnCooldown = true
 		else
@@ -236,7 +220,7 @@ function Cooldowns.UpdateCustomIconCooldown(frame, iconType, config)
 			end
 		end
 
-		UpdateCustomIconGCD(frame, config, isOnCooldown)
+		UpdateCustomIconGCD(frame, config, not isOnCooldown and (isOnGCD or (spellCharges and spellCharges.isOnGCD)))
 
 		return isOnCooldown, isChargeCooldown
 	end
@@ -251,10 +235,8 @@ function Cooldowns.UpdateCustomIconCooldown(frame, iconType, config)
 		end
 
 		local expirationTime = startTime and duration > 0 and startTime + duration / (modRate or 1) or 0
-		local isOnCooldown = expirationTime > now
-		if isOnCooldown and iconType == "slot" and Cooldowns.IsGlobalCooldown(startTime, duration) then
-			isOnCooldown = false
-		end
+		local isOnGCD = expirationTime > now and Cooldowns.IsGlobalCooldown(startTime, duration)
+		local isOnCooldown = expirationTime > now and not isOnGCD
 		if not isOnCooldown then
 			expirationTime = 0
 		end
@@ -278,7 +260,7 @@ function Cooldowns.UpdateCustomIconCooldown(frame, iconType, config)
 				frame.Icon:SetDesaturated(isOnCooldown and not isPendingItemCooldown)
 			end
 		end
-		UpdateCustomIconGCD(frame, config, isOnCooldown)
+		UpdateCustomIconGCD(frame, config, isOnGCD or (config.showGCD and not isOnCooldown and Cooldowns.IsGlobalCooldownActive()))
 		return isOnCooldown
 	end
 
@@ -288,7 +270,7 @@ function Cooldowns.UpdateCustomIconCooldown(frame, iconType, config)
 	if not States.HasEffectRules(config, "desaturate") then
 		frame.Icon:SetDesaturated(false)
 	end
-	UpdateCustomIconGCD(frame, config, iconType == "timer")
+	UpdateCustomIconGCD(frame, config, config.showGCD and Cooldowns.IsGlobalCooldownActive())
 end
 
 function Cooldowns.GetCustomIconCooldownState(iconType, hasCount, isOnCooldown, isChargeCooldown)
