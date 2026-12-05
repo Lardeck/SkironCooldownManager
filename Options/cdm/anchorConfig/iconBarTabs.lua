@@ -45,11 +45,33 @@ function SCM:AddGlobalAnchor(anchorTabsTbl)
 	return nextIndex
 end
 
+local function GetAvailableProfileAnchorIndex(anchors)
+	local used = {}
+	for index, anchor in ipairs(anchors) do
+		used[anchor.profileAnchorIndex or index] = true
+	end
+
+	for index = 1, #anchors + 1 do
+		if not used[index] then
+			return index
+		end
+	end
+end
+
+local function RemoveSpecAnchor(anchors, anchorIndex)
+	tremove(anchors, anchorIndex)
+	for index = anchorIndex, #anchors do
+		local anchor = anchors[index]
+		anchor.profileAnchorIndex = anchor.profileAnchorIndex or index + 1
+	end
+end
+
 function SCM:AddBuffBarAnchor(anchorTabsTbl)
 	local anchorConfig = self.buffBarsAnchorConfig
 	local nextIndex = #anchorConfig + 1
 	anchorConfig[nextIndex] = {
 		useGlobalProfileConfig = true,
+		profileAnchorIndex = GetAvailableProfileAnchorIndex(anchorConfig),
 		anchor = { "CENTER", "UIParent", "CENTER", 0, 0 },
 		rowConfig = {
 			[1] = {
@@ -113,7 +135,7 @@ end
 function SCM:RemoveBuffBarAnchor(anchorIndex, anchorTabsTbl)
 	local oldAnchorCount = #self.buffBarsAnchorConfig
 	if self.buffBarsAnchorConfig[anchorIndex] then
-		tremove(self.buffBarsAnchorConfig, anchorIndex)
+		RemoveSpecAnchor(self.buffBarsAnchorConfig, anchorIndex)
 	end
 
 	local removedGroup = ToBuffBarGroup(anchorIndex)
@@ -171,6 +193,7 @@ function SCM:AddAnchor(anchorTabsTbl)
 	local nextIndex = #self.anchorConfig + 1
 	self.anchorConfig[nextIndex] = {
 		useGlobalProfileConfig = true,
+		profileAnchorIndex = GetAvailableProfileAnchorIndex(self.anchorConfig),
 		anchor = { "CENTER", "UIParent", "CENTER", 0, 0 },
 		rowConfig = {
 			[1] = {
@@ -195,7 +218,7 @@ end
 function SCM:RemoveAnchor(anchorIndex, anchorTabsTbl)
 	local oldAnchorCount = #self.anchorConfig
 	if self.anchorConfig[anchorIndex] then
-		tremove(self.anchorConfig, anchorIndex)
+		RemoveSpecAnchor(self.anchorConfig, anchorIndex)
 	end
 
 	local removedIndex
@@ -221,21 +244,22 @@ function SCM:RemoveAnchor(anchorIndex, anchorTabsTbl)
 	self.anchorFrames[oldAnchorCount]:Hide()
 
 	for spellID, config in pairs(self.spellConfig) do
-		for sourceIndex, anchorGroup in pairs(config.source) do
-			if not Utils.IsBuffBarGroup(anchorGroup) and anchorGroup == anchorIndex then
-				config.source[sourceIndex] = nil
-				config.anchorGroup[anchorGroup] = nil
-
-				if not next(config.source) then
-					self.spellConfig[spellID] = nil
-				end
-			elseif not Utils.IsBuffBarGroup(anchorGroup) and anchorGroup > anchorIndex then
-				config.source[sourceIndex] = anchorGroup - 1
-				if config.anchorGroup[anchorGroup] then
-					config.anchorGroup[anchorGroup - 1] = config.anchorGroup[anchorGroup]
-					config.anchorGroup[anchorGroup] = nil
+		if config.source then
+			for sourceIndex, anchorGroup in pairs(config.source) do
+				if anchorGroup == anchorIndex then
+					config.source[sourceIndex] = nil
+				elseif anchorGroup > anchorIndex and anchorGroup <= oldAnchorCount then
+					config.source[sourceIndex] = anchorGroup - 1
 				end
 			end
+		end
+
+		for group = anchorIndex, oldAnchorCount - 1 do
+			config.anchorGroup[group] = config.anchorGroup[group + 1]
+		end
+		config.anchorGroup[oldAnchorCount] = nil
+		if not next(config.anchorGroup) then
+			self.spellConfig[spellID] = nil
 		end
 	end
 
@@ -272,7 +296,7 @@ function CDMOptions.CreateAnchorTabGroup(parent, frame, mode)
 		local anchorPrefix = (isGlobal and "G" .. i) or (isBuffBar and "B" .. i) or i
 		if not isGlobal and anchorConfig.useGlobalProfileConfig then
 			Utils.EnsureProfileAnchorConfig(options, configKey, i, anchorConfig)
-			anchorConfig = options[configKey][i]
+			anchorConfig = options[configKey][anchorConfig.profileAnchorIndex or i]
 		end
 
 		local anchorName = anchorConfig.anchorName

@@ -319,8 +319,8 @@ function Utils.GetAnchorConfigForGroup(config, anchorIndex, isGlobal, isBuffBar)
 	local anchorConfig = config and config[configKey] and config[configKey][anchorIndex]
 	local profileAnchorConfig = options and options[configKey]
 
-	if anchorConfig and anchorConfig.useGlobalProfileConfig and profileAnchorConfig and profileAnchorConfig[anchorIndex] then
-		return profileAnchorConfig[anchorIndex]
+	if anchorConfig and anchorConfig.useGlobalProfileConfig and profileAnchorConfig then
+		return profileAnchorConfig[anchorConfig.profileAnchorIndex or anchorIndex] or anchorConfig
 	end
 
 	return anchorConfig
@@ -328,9 +328,11 @@ end
 
 function Utils.EnsureProfileAnchorConfig(options, configKey, anchorIndex, anchorConfig)
 	local profileAnchors = GetOrCreateTableEntry(options, configKey)
+	anchorIndex = anchorConfig.profileAnchorIndex or anchorIndex
 	if not profileAnchors[anchorIndex] then
 		local sharedAnchor = CopyTable(anchorConfig)
 		sharedAnchor.useGlobalProfileConfig = nil
+		sharedAnchor.profileAnchorIndex = nil
 		profileAnchors[anchorIndex] = sharedAnchor
 	end
 end

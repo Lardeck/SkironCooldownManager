@@ -35,7 +35,7 @@ function CDMOptions.SelectAnchor(widget, parentWidget, anchorIndex, anchorTabsTb
 
 	if isProfileConfig then
 		Utils.EnsureProfileAnchorConfig(options, configKey, anchorIndex, sourceData)
-		data = options[configKey][anchorIndex]
+		data = options[configKey][sourceData.profileAnchorIndex or anchorIndex]
 	end
 
 	local anchorName = data.anchorName

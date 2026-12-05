@@ -9,12 +9,13 @@ function Profiles.CopyAnchors(anchors, sharedAnchors)
 	local result = {}
 
 	for index, anchorConfig in ipairs(anchors) do
-		if anchorConfig.useGlobalProfileConfig and sharedAnchors and sharedAnchors[index] then
-			anchorConfig = sharedAnchors[index]
+		if anchorConfig.useGlobalProfileConfig and sharedAnchors then
+			anchorConfig = sharedAnchors[anchorConfig.profileAnchorIndex or index] or anchorConfig
 		end
 
 		local copy = CopyTable(anchorConfig)
 		copy.useGlobalProfileConfig = nil
+		copy.profileAnchorIndex = nil
 		result[index] = copy
 	end
 
