@@ -48,11 +48,10 @@
 				</SwipeTexture>
 				<EdgeTexture file="Interface\Cooldown\UI-HUD-ActionBar-SecondaryCooldown" />
 			</Cooldown>
-			<Cooldown parentKey="GCDCooldown" drawEdge="false" hideCountdownNumbers="true"
-				reverse="true">
+			<Cooldown parentKey="GCDCooldown" drawEdge="false" hideCountdownNumbers="true">
 				<Anchors>
-					<Anchor point="TOPLEFT" x="0" y="0" />
-					<Anchor point="BOTTOMRIGHT" x="0" y="0" />
+					<Anchor point="TOPLEFT" relativeKey="$parent.Cooldown" />
+					<Anchor point="BOTTOMRIGHT" relativeKey="$parent.Cooldown" />
 				</Anchors>
 				<SwipeTexture file="Interface\HUD\UI-HUD-CoolDownManager-Icon-Swipe">
 					<Color r="0" g="0" b="0" a="0.7" />
