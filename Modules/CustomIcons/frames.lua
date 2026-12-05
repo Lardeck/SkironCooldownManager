@@ -50,6 +50,7 @@ local function ResetCustomIconFrame(_, frame)
 	frame.UpdateCharges = nil
 	frame.height = nil
 	frame.isOnCooldown = nil
+	frame.SCMIsChargeCooldown = nil
 	frame.isOnGCD = nil
 	frame.spellOutOfRange = nil
 	frame.SCMCooldownExpirationTime = nil

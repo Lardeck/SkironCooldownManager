@@ -229,7 +229,7 @@ local function ResetCooldownRule(cooldownFrame, child, cooldownState, options)
 	local childConfig = child.SCMConfig
 	local hideActiveSwipe = (SCM.IsActiveSwipeDisabled(child, options) or (childConfig and childConfig.hideActiveSwipe)) and not (childConfig and childConfig.forceActiveSwipe)
 	local showActiveSwipe = cooldownFrame:GetUseAuraDisplayTime() and not hideActiveSwipe
-	local isRecharging = cooldownState == "recharging" and not showActiveSwipe
+	local isRecharging = (cooldownState == "recharging" or child.SCMIsChargeCooldown) and not showActiveSwipe
 
 	cooldownFrame:SetDrawEdge(isRecharging)
 	cooldownFrame:SetDrawSwipe(not isRecharging or (child.SCMCustom and true or false))
