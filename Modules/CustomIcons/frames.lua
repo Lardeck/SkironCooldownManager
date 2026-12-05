@@ -219,6 +219,11 @@ function CustomIcons.UpdateCustomIconFrameState(frame, config)
 	CustomIcons.UpdateCustomIconCraftQuality(frame, iconType, config)
 
 	if iconType == "spell" then
+		if frame.spellOutOfRange and not config.showOutOfRange then
+			frame.spellOutOfRange = nil
+			frame.OutOfRange:Hide()
+		end
+		CustomIcons.UpdateSpellIconColor(frame)
 		local chargeInfo = C_Spell.GetSpellCharges(config.spellID)
 		CustomIcons.UpdateCustomIconCharges(frame, config.spellID)
 

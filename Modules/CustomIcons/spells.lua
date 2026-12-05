@@ -87,6 +87,29 @@ function CustomIcons.UpdateSpellGlow(spellID, event)
 	end
 end
 
+function CustomIcons.UpdateSpellIconColor(frame)
+	local config = frame.SCMConfig
+	local color
+	if frame.spellOutOfRange then
+		color = CooldownViewerConstants.ITEM_NOT_IN_RANGE_COLOR
+	elseif config.showNotUsable or config.showOutOfResources then
+		local isUsable, insufficientPower = C_Spell.IsSpellUsable(config.spellID)
+		if not isUsable then
+			if config.showOutOfResources and insufficientPower then
+				color = CooldownViewerConstants.ITEM_NOT_ENOUGH_MANA_COLOR
+			elseif config.showNotUsable then
+				color = CooldownViewerConstants.ITEM_NOT_USABLE_COLOR
+			end
+		end
+	end
+
+	if color then
+		frame.Icon:SetVertexColor(color:GetRGBA())
+	else
+		frame.Icon:SetVertexColor(1, 1, 1, 1)
+	end
+end
+
 local function UpdateSpellUsabilityForConfig(configTable)
 	if not configTable then
 		return
@@ -96,13 +119,7 @@ local function UpdateSpellUsabilityForConfig(configTable)
 		local spellID = config.spellID
 		local frame = spellID and CustomSpellFrames[id]
 		if frame and not frame.SCMReleased then
-			if frame.spellOutOfRange then
-				frame.Icon:SetVertexColor(CooldownViewerConstants.ITEM_NOT_IN_RANGE_COLOR:GetRGBA())
-			elseif not config.showNotUsable or C_Spell.IsSpellUsable(spellID) then
-				frame.Icon:SetVertexColor(1, 1, 1, 1)
-			else
-				frame.Icon:SetVertexColor(CooldownViewerConstants.ITEM_NOT_USABLE_COLOR:GetRGBA())
-			end
+			CustomIcons.UpdateSpellIconColor(frame)
 		end
 	end
 end
@@ -128,22 +145,10 @@ function CustomIcons.UpdateSpellRange(spellID, isInRange, checksRange)
 	local showOutOfRange = checksRange and isInRange == false
 	for _, entry in ipairs(entries) do
 		local frame = CustomSpellFrames[entry.id]
-		if frame and not frame.SCMReleased and not (frame.spellOutOfRange == showOutOfRange) then
-			local config = entry.config
-			if config and config.showOutOfRange then
-				frame.spellOutOfRange = showOutOfRange
-				frame.OutOfRange:SetShown(showOutOfRange)
-
-				if showOutOfRange then
-					frame.Icon:SetVertexColor(CooldownViewerConstants.ITEM_NOT_IN_RANGE_COLOR:GetRGBA())
-				elseif not config.showNotUsable or C_Spell.IsSpellUsable(spellID) then
-					frame.Icon:SetVertexColor(1, 1, 1, 1)
-				else
-					frame.Icon:SetVertexColor(CooldownViewerConstants.ITEM_NOT_USABLE_COLOR:GetRGBA())
-				end
-			else
-				frame.spellOutOfRange = nil
-			end
+		if frame and not frame.SCMReleased and entry.config.showOutOfRange and frame.spellOutOfRange ~= showOutOfRange then
+			frame.spellOutOfRange = showOutOfRange
+			frame.OutOfRange:SetShown(showOutOfRange)
+			CustomIcons.UpdateSpellIconColor(frame)
 		end
 	end
 end
