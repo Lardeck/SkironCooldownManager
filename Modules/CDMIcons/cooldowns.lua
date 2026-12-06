@@ -68,39 +68,23 @@ local function GetChildCooldownInfo(child, includeGCD)
 				end
 			end
 
-			if wasSetFromCooldown then
-				local spellCooldown = C_Spell.GetSpellCooldown(spellID)
-				if spellCooldown and spellCooldown.isActive and (includeGCD or not spellCooldown.isOnGCD) then
-					local durationObject = C_Spell.GetSpellCooldownDuration(spellID, true)
-					if durationObject then
-						return spellCooldown.isOnGCD and "ready" or "cooldown", durationObject
-					end
-				end
-			else
-				local spellCooldown = C_Spell.GetSpellCooldown(spellID)
-				if spellCooldown and spellCooldown.isActive and not spellCooldown.isOnGCD then
-					local durationObject = C_Spell.GetSpellCooldownDuration(spellID, true)
-					if durationObject then
-						return "cooldown", durationObject
-					end
-				end
+			local duration, _, isOnGCD = Cooldowns.GetSpellCooldownDuration(spellID)
+			if duration then
+				return "cooldown", duration
+			end
 
-				if not wasSetFromCharges and cooldownData and cooldownData.charges then
-					local spellCharges = C_Spell.GetSpellCharges(chargeSpellID)
-					if spellCharges and spellCharges.isActive then
-						local durationObject = C_Spell.GetSpellChargeDuration(chargeSpellID)
-						if durationObject then
-							return "recharging", durationObject
-						end
+			if not wasSetFromCooldown and not wasSetFromCharges and cooldownData and cooldownData.charges then
+				local spellCharges = C_Spell.GetSpellCharges(chargeSpellID)
+				if spellCharges and spellCharges.isActive then
+					local chargeDuration = C_Spell.GetSpellChargeDuration(chargeSpellID)
+					if chargeDuration then
+						return "recharging", chargeDuration
 					end
 				end
+			end
 
-				if includeGCD and spellCooldown and spellCooldown.isActive and spellCooldown.isOnGCD then
-					local durationObject = C_Spell.GetSpellCooldownDuration(spellID, true)
-					if durationObject then
-						return "ready", durationObject
-					end
-				end
+			if includeGCD and isOnGCD then
+				return "ready", C_Spell.GetSpellCooldownDuration(spellID)
 			end
 
 			return "ready"
@@ -155,8 +139,6 @@ function Cooldowns.SetNormalCooldown(self, parent)
 		elseif startTime then
 			self:SetCooldown(startTime, duration)
 		end
-
-		States.SetCooldownState(parent, cooldownState, true)
 	end
 
 	self.SCMSettingRegularSpellCooldown = nil
@@ -272,7 +254,6 @@ function Cooldowns.SetupCooldownHooks(child, options)
 	child.Cooldown.SCMParent = child
 	child.Cooldown:HookScript("OnCooldownDone", OnRegularCooldownDone)
 
-	-- hooksecurefunc(child, "RefreshIconDesaturation", QueueRegularIconStateSync)
-	-- hooksecurefunc(child, "AddVisualDataSource_Aura", QueueRegularIconStateSync)
+	hooksecurefunc(child, "RefreshIconDesaturation", QueueRegularIconStateSync)
 	child.SCMRegularCooldownHook = true
 end

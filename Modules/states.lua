@@ -411,11 +411,9 @@ local function ApplyDesaturateRules(child, state, config, effectRules)
 	end
 
 	if shouldDesaturate ~= nil then
-		if state.Desaturate ~= shouldDesaturate then
-			state.Desaturate = shouldDesaturate
-			UpdateChildDesaturation(child, shouldDesaturate, true)
-		end
-	elseif state.Desaturate ~= nil then
+		state.Desaturate = shouldDesaturate
+		UpdateChildDesaturation(child, shouldDesaturate, true)
+	elseif state.Desaturate ~= nil or (child.SCMCustom and desaturateRules and desaturateRules[1]) then
 		state.Desaturate = nil
 		UpdateChildDesaturation(child, false)
 	end
