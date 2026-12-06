@@ -324,7 +324,11 @@ function Cooldowns.UpdateSpellGCD(scopedGroups)
 		local group = frame.SCMGlobal and ToGlobalGroup(frame.SCMGroup) or frame.SCMGroup
 		-- Scoped icons are refreshed by the layout pass.
 		if config.showGCD and not scopedGroups[group] then
-			Cooldowns.UpdateCustomIconCooldown(frame, frame.SCMIconType, config)
+			local iconType = frame.SCMIconType
+			local isOnCooldown, isChargeCooldown = Cooldowns.UpdateCustomIconCooldown(frame, iconType, config)
+			if frame.SCMState and frame.SCMState.CooldownState ~= Cooldowns.GetCustomIconCooldownState(iconType, nil, isOnCooldown, isChargeCooldown) then
+				scopedGroups[group] = true
+			end
 		end
 	end
 end

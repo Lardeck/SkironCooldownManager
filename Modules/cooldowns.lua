@@ -39,7 +39,11 @@ function Cooldowns.GetSpellCooldownDuration(spellID)
 
 	local duration = C_Spell.GetSpellCooldownDuration(spellID, true)
 	if duration then
-		return duration, duration:IsZero(), cooldown.isOnGCD
+		local isZero = duration:IsZero()
+		if not issecretvalue(isZero) and isZero then
+			return nil, nil, Cooldowns.IsGlobalCooldownActive()
+		end
+		return duration, isZero, cooldown.isOnGCD
 	end
 end
 
