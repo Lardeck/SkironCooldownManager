@@ -150,11 +150,12 @@ function Cooldowns.OnCustomIconCooldownDone(self)
 	end
 end
 
-local function UpdateCustomIconGCD(frame, config, isOnGCD)
+local function UpdateCustomIconGCD(frame, config, isOnGCD, spellID)
 	if isOnGCD and config.showGCD then
 		frame.GCDCooldown:Show()
 
-		local duration = C_Spell.GetSpellCooldownDuration(GCD_SPELL_ID)
+		local durationSpellID = spellID and not Cooldowns.IsGlobalCooldownActive() and spellID or GCD_SPELL_ID
+		local duration = C_Spell.GetSpellCooldownDuration(durationSpellID)
 		if duration then
 			frame.GCDCooldown:SetCooldownFromDurationObject(duration)
 		else
@@ -220,7 +221,7 @@ function Cooldowns.UpdateCustomIconCooldown(frame, iconType, config)
 			end
 		end
 
-		UpdateCustomIconGCD(frame, config, not isOnCooldown and (isOnGCD or (spellCharges and spellCharges.isOnGCD)))
+		UpdateCustomIconGCD(frame, config, not isOnCooldown and (isOnGCD or (spellCharges and spellCharges.isOnGCD)), spellID)
 
 		return isOnCooldown, isChargeCooldown
 	end
