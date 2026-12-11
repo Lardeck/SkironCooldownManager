@@ -45,11 +45,15 @@ local function OnSpellAlertManagerHideAlert(_, child)
 end
 
 local function OnEssentialCooldownViewerLayout(viewer)
-	SCM:ApplyEssentialCDManagerConfig(SCM.Icons.IsViewerLayoutDirty(viewer))
+	local forceLayout = SCM.Icons.IsViewerLayoutDirty(viewer)
+	SCM:InvalidateViewerChildrenCache(viewer)
+	SCM:ApplyEssentialCDManagerConfig(forceLayout)
 end
 
 local function OnUtilityCooldownViewerLayout(viewer)
-	SCM:ApplyUtilityCDManagerConfig(SCM.Icons.IsViewerLayoutDirty(viewer))
+	local forceLayout = SCM.Icons.IsViewerLayoutDirty(viewer)
+	SCM:InvalidateViewerChildrenCache(viewer)
+	SCM:ApplyUtilityCDManagerConfig(forceLayout)
 end
 
 local function OnBuffCooldownViewerLayout(viewer)
