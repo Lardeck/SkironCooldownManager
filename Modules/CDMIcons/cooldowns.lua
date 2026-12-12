@@ -103,7 +103,10 @@ function Cooldowns.GetChildCooldown(child)
 	cooldownState = cooldownState or "ready"
 
 	if CONSTANTS.CHECK_COOLDOWN_FRAME_SPELLS[child.SCMSpellID] then
-		return durationObject and child.Cooldown:IsVisible() and cooldownState or "ready", durationObject
+		local wasSetFromCooldown = child.wasSetFromCooldown
+		if not issecretvalue(wasSetFromCooldown) and not wasSetFromCooldown then
+			return "ready", durationObject
+		end
 	end
 
 	return cooldownState, durationObject
