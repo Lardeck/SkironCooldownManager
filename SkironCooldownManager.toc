@@ -1,4 +1,4 @@
-## Interface: 16001, 120100, 120105
+## Interface: 16001, 120100, 120105, 120107
 ## Title: |cFF4080FFSkiron|r|cFFFFFFFFCooldownManager|r
 ## Author: Permok
 ## Version: @project-version@
