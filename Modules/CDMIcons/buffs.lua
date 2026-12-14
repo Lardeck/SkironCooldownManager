@@ -14,10 +14,8 @@ local function SetBuffActive(parent)
 	States.SetActiveState(parent, true)
 end
 
-local function SetBuffInactive(parent, isActiveState)
+local function SetBuffInactive(parent)
 	if parent.SCMFixedDuration and GetTime() < parent.SCMFixedDuration then
-		return
-	elseif parent:IsShown() and parent.Cooldown and parent.Cooldown:IsVisible() and not isActiveState then
 		return
 	end
 
@@ -36,7 +34,7 @@ local function OnBuffActiveStateChanged(self)
 	if self.isActive then
 		SetBuffActive(self)
 	else
-		SetBuffInactive(self, true)
+		SetBuffInactive(self)
 	end
 end
 

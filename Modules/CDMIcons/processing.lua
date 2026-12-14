@@ -18,7 +18,7 @@ local function ProcessBuffIcon(child, options, refreshOptions, refreshGlowOption
 	if not issecretvalue(child.isActive) then
 		isInactive = not child.isActive
 	elseif child.SCMCheckCooldownFrame then
-		isInactive = not child.Cooldown:IsVisible() and not child.SCMFixedDuration
+		isInactive = not child.SCMFixedDuration and not (child.SCMState and child.SCMState.Active)
 	else
 		isInactive = not child.auraInstanceID or not child.auraDataUnit
 	end

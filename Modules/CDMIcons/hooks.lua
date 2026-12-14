@@ -29,8 +29,6 @@ local function OnHide(child)
 		if child.SCMBuffBar then
 			if child.SCMFakeAuraInstanceID and child.SCMFixedDuration and GetTime() < child.SCMFixedDuration then
 				shouldRefresh = false
-			elseif child:IsShown() and child.Cooldown and child.Cooldown:IsVisible() then
-				shouldRefresh = false
 			else
 				child.SCMFixedDuration = nil
 				child.SCMFakeAuraInstanceID = nil
