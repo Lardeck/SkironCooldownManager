@@ -35,7 +35,9 @@ Database\constants\constants.lua
 Database\constants\character_shared.lua
 Database\constants\character_standard.lua [AllowLoadGameType standard][ExcludeLoadGameType camelot, classic]
 Database\constants\character_forever.lua [AllowLoadGameType camelot][ExcludeLoadGameType standard, classic]
-Database\constants\castbar.lua
+Database\constants\castbar_shared.lua
+Database\constants\castbar_standard.lua [AllowLoadGameType standard][ExcludeLoadGameType camelot, classic]
+Database\constants\castbar_forever.lua [AllowLoadGameType camelot][ExcludeLoadGameType standard, classic]
 Database\constants\cdm.lua
 Database\constants\cooldown.lua
 Database\constants\profiles.lua
