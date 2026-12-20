@@ -190,6 +190,45 @@ end
 
 local EMPTY_CONFIG = {}
 
+local function IsCooldownSwipe(cooldownFrame, parent, options)
+	if parent.SCMBuffOptions or parent.SCMFakeAuraInstanceID then
+		return false
+	end
+
+	if not cooldownFrame:GetUseAuraDisplayTime() then
+		return true
+	end
+
+	local childConfig = parent.SCMConfig or EMPTY_CONFIG
+	return (SCM.IsActiveSwipeDisabled(parent, options) or childConfig.hideActiveSwipe) and not childConfig.forceActiveSwipe and true or false
+end
+
+local function OnSetDrawEdge(cooldownFrame, drawEdge)
+	if cooldownFrame.SCMSettingDrawEdge or issecretvalue(drawEdge) then
+		return
+	end
+
+	local parent = cooldownFrame.SCMParent
+	local state = parent and parent.SCMState
+	if not (parent and parent.SCMConfig) or (state and state.CooldownRule) then
+		return
+	end
+
+	local options = SCM.db.profile.options
+	local showEdge
+	if drawEdge then
+		showEdge = not options.hideRechargeEdge
+	else
+		showEdge = options.showCooldownEdge and IsCooldownSwipe(cooldownFrame, parent, options) or false
+	end
+
+	if showEdge ~= (drawEdge and true or false) then
+		cooldownFrame.SCMSettingDrawEdge = true
+		cooldownFrame:SetDrawEdge(showEdge)
+		cooldownFrame.SCMSettingDrawEdge = nil
+	end
+end
+
 local function ApplyCooldownSwipe(cooldownFrame, options)
 	local parent = cooldownFrame.SCMParent or cooldownFrame:GetParent()
 	if not parent then
@@ -221,6 +260,10 @@ local function ApplyCooldownSwipe(cooldownFrame, options)
 	else
 		cooldownFrame:SetSwipeColor(0, 0, 0, 0.7)
 	end
+
+	if options.hideCooldownSwipe and IsCooldownSwipe(cooldownFrame, parent, options) then
+		cooldownFrame:SetDrawSwipe(false)
+	end
 end
 SCM.ApplyCooldownSwipe = ApplyCooldownSwipe
 
@@ -233,7 +276,7 @@ local function ResetCooldownRule(cooldownFrame, child, cooldownState, options)
 
 	cooldownFrame:SetDrawEdge(isRecharging)
 	cooldownFrame:SetDrawSwipe(not isRecharging or (child.SCMCustom and true or false))
-	cooldownFrame:SetEdgeColor(1, 0.7, 0, 1)
+	cooldownFrame:SetEdgeColor(unpack(options.cooldownEdgeColor))
 
 	if child.SCMCustom then
 		cooldownFrame:SetReverse(cooldownState == "cooldown" and child.lastCastStartTime and true or false)
@@ -352,6 +395,8 @@ local function SetupCooldownStyleHooks(child)
 	cooldownFrame.SCMApplyCooldownSkin = true
 
 	SCM.Cooldowns.SetupCooldownHook(cooldownFrame)
+	hooksecurefunc(cooldownFrame, "SetDrawEdge", OnSetDrawEdge)
+	OnSetDrawEdge(cooldownFrame, cooldownFrame:GetDrawEdge())
 	ApplyCooldownSkin(cooldownFrame)
 end
 

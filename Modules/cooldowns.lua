@@ -37,7 +37,7 @@ function Cooldowns.GetSpellCooldownDuration(spellID)
 		return nil, nil, cooldown.isOnGCD
 	end
 
-	if type(cooldown.activeCategory) == "nil" then
+	if type(cooldown.activeCategory) == "nil" and C_Spell.GetSpellCharges(spellID) then
 		return nil, nil, true
 	end
 
